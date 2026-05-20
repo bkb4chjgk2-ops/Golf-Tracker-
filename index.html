@@ -1,0 +1,2433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>Caddie — Golf Round Tracker</title>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2d5016">
+<meta name="application-name" content="Caddie">
+<meta name="description" content="Personal golf scorecard and statistics tracker with strokes-gained breakdown.">
+
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Caddie">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --paper:#f5f0e1;
+  --paper-2:#ede4cc;
+  --paper-3:#e2d6b3;
+  --paper-shadow:#d9cba6;
+  --ink:#1f2a1a;
+  --ink-soft:#3a4732;
+  --ink-mute:#6b7560;
+  --fairway:#2d5016;
+  --fairway-2:#3d6b1f;
+  --fairway-3:#4f8a2a;
+  --fairway-glow:rgba(45,80,22,.2);
+  --rough:#5c4a1f;
+  --rough-2:#7a6128;
+  --sand:#dcc488;
+  --water:#3b6e8c;
+  --brass:#b8860b;
+  --brass-2:#d4a017;
+  --red:#a4341a;
+  --red-2:#c14a2d;
+  --green-good:#2d7a3e;
+  --shadow-sm:0 1px 2px rgba(60,40,10,.08), 0 1px 3px rgba(60,40,10,.06);
+  --shadow:0 4px 14px rgba(60,40,10,.1), 0 2px 5px rgba(60,40,10,.06);
+  --shadow-lg:0 12px 28px rgba(60,40,10,.14), 0 4px 12px rgba(60,40,10,.08);
+  --shadow-paper:0 1px 0 rgba(255,255,255,.6) inset, 0 -1px 0 rgba(120,90,40,.08) inset, 0 2px 6px rgba(60,40,10,.07);
+  --radius:14px;
+  --radius-sm:9px;
+}
+html,body{background:var(--paper);min-height:100vh;overscroll-behavior-y:none}
+html{
+  -webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%;
+}
+body{
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  color:var(--ink);
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  background-color:var(--paper);
+  padding-left:env(safe-area-inset-left);
+  padding-right:env(safe-area-inset-right);
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:manipulation;
+  background-image:
+    radial-gradient(at 18% 12%, rgba(45,80,22,.05), transparent 40%),
+    radial-gradient(at 82% 88%, rgba(184,134,11,.06), transparent 45%),
+    repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(120,90,40,.018) 2px, rgba(120,90,40,.018) 3px),
+    repeating-linear-gradient(90deg, transparent 0px, transparent 3px, rgba(120,90,40,.012) 3px, rgba(120,90,40,.012) 4px);
+  background-attachment:fixed;
+}
+.serif{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;letter-spacing:-0.005em}
+
+/* Header */
+header{
+  background:linear-gradient(180deg,rgba(245,240,225,.92) 0%, rgba(237,228,204,.88) 100%);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--paper-3);
+  padding:12px 18px;
+  padding-top:calc(12px + env(safe-area-inset-top));
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+  box-shadow:var(--shadow-sm);
+}
+.logo{display:flex;align-items:center;gap:11px}
+.logo-mark{
+  width:36px;height:36px;
+  background:radial-gradient(circle at 30% 30%, var(--fairway-3), var(--fairway) 70%);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--paper);font-size:1.05rem;font-weight:800;
+  box-shadow:0 2px 6px rgba(45,80,22,.35), inset 0 1px 0 rgba(255,255,255,.2);
+  position:relative;
+}
+.logo-mark::after{
+  content:'';position:absolute;width:6px;height:6px;background:var(--paper);
+  border-radius:50%;top:9px;left:9px;opacity:.85;
+  box-shadow:0 0 4px rgba(255,255,255,.5);
+}
+.logo-text{font-family:'Cormorant Garamond',serif;font-size:1.35rem;font-weight:700;color:var(--fairway);letter-spacing:0.01em;line-height:1}
+.logo-sub{font-size:0.65rem;color:var(--ink-mute);margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:0.18em}
+.header-right{display:flex;align-items:center;gap:8px}
+.icon-btn{
+  background:var(--paper);border:1px solid var(--paper-3);color:var(--ink-soft);
+  width:34px;height:34px;border-radius:50%;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.92rem;transition:all .2s;box-shadow:var(--shadow-sm);
+}
+.icon-btn:hover{background:var(--paper-2);color:var(--fairway);transform:translateY(-1px);box-shadow:var(--shadow)}
+
+/* Nav */
+nav{
+  display:flex;
+  background:linear-gradient(180deg,rgba(245,240,225,.92), rgba(237,228,204,.85));
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--paper-3);
+  position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:99;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+nav::-webkit-scrollbar{display:none}
+nav button{
+  flex:1;min-width:78px;
+  padding:12px 8px;background:none;border:none;
+  border-bottom:2px solid transparent;color:var(--ink-mute);
+  font-size:0.78rem;font-weight:700;cursor:pointer;transition:all .2s;
+  position:relative;letter-spacing:0.04em;text-transform:uppercase;
+  white-space:nowrap;
+}
+nav button.active{color:var(--fairway)}
+nav button.active::after{
+  content:'';position:absolute;bottom:-1px;left:22%;right:22%;height:2px;
+  background:linear-gradient(90deg,var(--fairway),var(--brass));
+  border-radius:2px;box-shadow:0 0 10px var(--fairway-glow);
+}
+nav button:hover:not(.active){color:var(--ink-soft)}
+
+/* Layout */
+main{max-width:900px;margin:0 auto;padding:18px 14px calc(100px + env(safe-area-inset-bottom))}
+input, textarea{user-select:text;-webkit-user-select:text}
+section{display:none;animation:fadeIn .3s ease}
+section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Cards */
+.card{
+  background:linear-gradient(180deg, rgba(255,251,238,.85) 0%, rgba(245,240,225,.92) 100%);
+  border:1px solid var(--paper-3);
+  border-radius:var(--radius);
+  padding:18px;
+  box-shadow:var(--shadow-paper), var(--shadow);
+  margin-bottom:14px;
+  position:relative;
+}
+.card-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.25rem;font-weight:700;color:var(--fairway);
+  margin-bottom:4px;letter-spacing:-0.01em;
+}
+.card-sub{font-size:0.78rem;color:var(--ink-mute);margin-bottom:14px;font-weight:500}
+
+/* Buttons */
+.btn{
+  border:none;cursor:pointer;border-radius:var(--radius-sm);
+  font-family:inherit;font-weight:600;font-size:0.85rem;
+  padding:10px 16px;transition:all .2s;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn-primary{
+  background:linear-gradient(135deg, var(--fairway-2), var(--fairway));
+  color:var(--paper);
+  box-shadow:0 2px 8px rgba(45,80,22,.3), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(45,80,22,.4)}
+.btn-secondary{
+  background:var(--paper);color:var(--fairway);
+  border:1px solid var(--paper-3);
+}
+.btn-secondary:hover{background:var(--paper-2);border-color:var(--fairway)}
+.btn-ghost{background:transparent;color:var(--ink-mute);padding:8px 12px}
+.btn-ghost:hover{color:var(--fairway);background:var(--paper-2)}
+.btn-brass{
+  background:linear-gradient(135deg, var(--brass-2), var(--brass));
+  color:var(--paper);
+  box-shadow:0 2px 8px rgba(184,134,11,.3);
+}
+.btn-brass:hover{transform:translateY(-1px)}
+.btn-danger{background:transparent;color:var(--red);border:1px solid var(--red);opacity:.7}
+.btn-danger:hover{opacity:1;background:rgba(164,52,26,.06)}
+
+/* === HERO / Caddie's note === */
+.hero{
+  position:relative;
+  background:
+    linear-gradient(135deg, rgba(45,80,22,.95) 0%, rgba(61,107,31,.92) 50%, rgba(79,138,42,.88) 100%);
+  border:1px solid rgba(45,80,22,.4);
+  border-radius:var(--radius);
+  padding:20px 22px 22px;
+  color:var(--paper);
+  box-shadow:var(--shadow-lg);
+  margin-bottom:14px;
+  overflow:hidden;
+}
+.hero::before{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(at 90% 10%, rgba(212,160,23,.22), transparent 40%),
+    radial-gradient(at 10% 95%, rgba(255,255,255,.07), transparent 45%);
+  pointer-events:none;
+}
+.hero::after{
+  content:'';position:absolute;right:-30px;bottom:-30px;
+  width:160px;height:160px;
+  background:radial-gradient(circle, rgba(255,255,255,.08), transparent 60%);
+  pointer-events:none;
+}
+.hero-label{
+  font-size:0.66rem;font-weight:800;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--brass-2);
+  margin-bottom:8px;position:relative;
+}
+.hero-line{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.5rem;font-weight:600;line-height:1.25;
+  margin-bottom:12px;letter-spacing:-0.005em;position:relative;
+  font-style:italic;
+}
+.hero-stats{display:flex;gap:18px;flex-wrap:wrap;position:relative;margin-top:10px;padding-top:14px;border-top:1px solid rgba(245,240,225,.18)}
+.hero-stat{flex:1;min-width:80px}
+.hero-stat-num{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.75rem;font-weight:700;line-height:1;color:var(--paper);
+  font-variant-numeric:tabular-nums;
+}
+.hero-stat-lbl{font-size:0.66rem;text-transform:uppercase;font-weight:700;letter-spacing:0.12em;color:rgba(245,240,225,.7);margin-top:4px}
+
+/* === Stat boxes === */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.stat-box{
+  background:linear-gradient(180deg, rgba(255,251,238,.85), rgba(237,228,204,.7));
+  border:1px solid var(--paper-3);border-radius:var(--radius-sm);
+  padding:12px 13px;box-shadow:var(--shadow-sm);
+  position:relative;overflow:hidden;
+}
+.stat-box::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg, var(--fairway), var(--brass));
+  opacity:.7;
+}
+.stat-val{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.65rem;font-weight:700;line-height:1.05;color:var(--fairway);
+  font-variant-numeric:tabular-nums;letter-spacing:-0.01em;
+}
+.stat-lbl{font-size:0.68rem;color:var(--ink-mute);text-transform:uppercase;font-weight:700;letter-spacing:0.08em;margin-top:5px}
+.stat-trend{font-size:0.7rem;font-weight:600;margin-top:3px;color:var(--ink-mute)}
+.stat-trend.up{color:var(--green-good)}
+.stat-trend.down{color:var(--red)}
+
+/* === Course picker === */
+.course-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.course-card{
+  background:linear-gradient(135deg, rgba(255,251,238,.9), rgba(237,228,204,.85));
+  border:1px solid var(--paper-3);border-radius:var(--radius);
+  padding:16px;cursor:pointer;transition:all .2s;
+  position:relative;overflow:hidden;
+  box-shadow:var(--shadow-sm);
+}
+.course-card:hover{
+  transform:translateY(-2px);
+  border-color:var(--fairway);
+  box-shadow:var(--shadow), 0 0 0 1px var(--fairway-glow);
+}
+.course-card.selected{
+  border-color:var(--fairway);
+  background:linear-gradient(135deg, rgba(45,80,22,.06), rgba(184,134,11,.05));
+  box-shadow:var(--shadow), 0 0 0 1px var(--fairway);
+}
+.course-flag{
+  position:absolute;top:10px;right:12px;font-size:1.05rem;opacity:.85;
+}
+.course-name{
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.18rem;font-weight:700;color:var(--fairway);margin-bottom:2px;
+  line-height:1.2;padding-right:24px;
+}
+.course-loc{font-size:0.72rem;color:var(--ink-mute);margin-bottom:10px;font-weight:500;font-style:italic}
+.course-meta{display:flex;gap:14px;font-size:0.74rem;color:var(--ink-soft);font-weight:600}
+.course-meta span b{color:var(--fairway);font-weight:700;font-size:0.92rem;font-family:'Cormorant Garamond',serif}
+
+/* === Round setup === */
+.setup-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{
+  padding:9px 14px;border-radius:20px;
+  background:var(--paper);border:1px solid var(--paper-3);
+  font-size:0.8rem;font-weight:600;color:var(--ink-soft);
+  cursor:pointer;transition:all .2s;
+}
+.chip:hover{border-color:var(--fairway);color:var(--fairway)}
+.chip.active{background:var(--fairway);color:var(--paper);border-color:var(--fairway);box-shadow:0 2px 6px rgba(45,80,22,.3)}
+
+/* === Scorecard (hole entry) === */
+.hole-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:12px;border-bottom:1px dashed var(--paper-3);
+  margin-bottom:14px;
+}
+.hole-nav{display:flex;align-items:center;gap:8px}
+.hole-nav button{
+  width:34px;height:34px;border-radius:50%;border:1px solid var(--paper-3);
+  background:var(--paper);color:var(--fairway);cursor:pointer;font-size:1rem;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;
+}
+.hole-nav button:hover:not(:disabled){background:var(--fairway);color:var(--paper)}
+.hole-nav button:disabled{opacity:.3;cursor:not-allowed}
+.hole-title{text-align:center;flex:1}
+.hole-num{
+  font-family:'Cormorant Garamond',serif;
+  font-size:2.1rem;font-weight:700;color:var(--fairway);line-height:1;letter-spacing:-0.02em;
+}
+.hole-meta{font-size:0.74rem;color:var(--ink-mute);margin-top:3px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase}
+.hole-progress{
+  height:5px;background:var(--paper-3);border-radius:3px;overflow:hidden;margin-top:10px;
+}
+.hole-progress-bar{
+  height:100%;background:linear-gradient(90deg, var(--fairway), var(--brass));
+  transition:width .35s cubic-bezier(.5,.2,.2,1);
+  box-shadow:0 0 8px var(--fairway-glow);
+}
+
+/* score input */
+.score-section{margin-bottom:18px}
+.section-label{
+  font-size:0.7rem;font-weight:800;color:var(--ink-mute);text-transform:uppercase;letter-spacing:0.14em;margin-bottom:9px;
+  display:flex;align-items:center;gap:6px;
+}
+.section-label::before{content:'';display:inline-block;width:4px;height:4px;background:var(--brass);border-radius:50%}
+.score-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.score-btn{
+  flex:1;min-width:48px;
+  padding:11px 4px;border-radius:var(--radius-sm);
+  background:var(--paper);border:1.5px solid var(--paper-3);
+  font-family:'Cormorant Garamond',serif;font-size:1.25rem;font-weight:700;
+  cursor:pointer;transition:all .15s;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+  position:relative;
+}
+.score-btn .score-tag{
+  display:block;font-family:'Inter',sans-serif;font-size:0.55rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-mute);margin-top:2px;
+}
+.score-btn:hover{border-color:var(--fairway);color:var(--fairway)}
+.score-btn.active{
+  background:var(--fairway);color:var(--paper);border-color:var(--fairway);
+  box-shadow:0 2px 8px rgba(45,80,22,.3);
+}
+.score-btn.active .score-tag{color:rgba(245,240,225,.8)}
+.score-btn.eagle{border-color:var(--brass);color:var(--brass)}
+.score-btn.eagle.active{background:var(--brass);border-color:var(--brass)}
+.score-btn.birdie.active{background:var(--green-good);border-color:var(--green-good)}
+.score-btn.bogey.active{background:var(--rough);border-color:var(--rough)}
+.score-btn.dbl.active,.score-btn.tpl.active{background:var(--red);border-color:var(--red)}
+
+/* === Fairway widget === */
+.fairway-widget{
+  display:flex;justify-content:center;gap:10px;padding:6px 0 4px;
+}
+.fairway-zone{
+  cursor:pointer;transition:all .2s;
+  border-radius:var(--radius-sm);
+  border:1.5px solid var(--paper-3);
+  background:var(--paper);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  padding:10px 8px 8px;
+  position:relative;
+  min-height:140px;
+}
+.fairway-zone:hover{border-color:var(--fairway)}
+.fairway-zone.rough{flex:0 0 70px}
+.fairway-zone.middle{flex:1;max-width:140px}
+.fz-shape{
+  flex:1;width:100%;border-radius:6px 6px 2px 2px;margin-bottom:8px;
+  position:relative;overflow:hidden;
+}
+.fairway-zone.rough .fz-shape{
+  background:
+    repeating-linear-gradient(45deg, #5c4a1f 0px, #5c4a1f 3px, #6b5826 3px, #6b5826 6px),
+    linear-gradient(180deg, #7a6128, #5c4a1f);
+}
+.fairway-zone.middle .fz-shape{
+  background:
+    repeating-linear-gradient(90deg, rgba(45,80,22,.35) 0px, rgba(45,80,22,.35) 4px, rgba(45,80,22,.55) 4px, rgba(45,80,22,.55) 8px),
+    linear-gradient(180deg, #3d6b1f, #2d5016);
+}
+.fz-shape::after{
+  content:'';position:absolute;top:8%;left:50%;transform:translateX(-50%);
+  width:6px;height:14px;background:linear-gradient(180deg, #c14a2d, #a4341a);
+  border-radius:1px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.1);
+}
+.fairway-zone.rough .fz-shape::after{display:none}
+.fz-lbl{font-size:0.66rem;font-weight:800;color:var(--ink-mute);text-transform:uppercase;letter-spacing:0.1em}
+.fairway-zone.active{
+  border-color:var(--fairway);
+  box-shadow:0 2px 12px rgba(45,80,22,.25), inset 0 0 0 1px var(--fairway);
+}
+.fairway-zone.active .fz-lbl{color:var(--fairway)}
+.fairway-zone.active.middle{border-color:var(--green-good)}
+.fairway-zone.active.middle .fz-lbl{color:var(--green-good)}
+
+/* === Green widget === */
+.green-widget{
+  display:flex;align-items:center;justify-content:center;
+  padding:14px 0;
+}
+.green-svg{width:230px;height:230px}
+.green-zone{cursor:pointer;transition:all .2s}
+.green-zone:hover .gz-bg{fill:rgba(45,80,22,.18);stroke:var(--fairway)}
+.green-zone.active .gz-bg{fill:var(--red);stroke:var(--red-2)}
+.green-zone.center.active .gz-bg{fill:var(--green-good);stroke:var(--green-good)}
+.gz-label{
+  font-size:9px;font-weight:700;fill:var(--ink-mute);
+  text-transform:uppercase;letter-spacing:0.05em;
+  pointer-events:none;text-anchor:middle;
+}
+.green-zone.active .gz-label{fill:var(--paper)}
+.green-zone.active .gz-bg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.2))}
+
+/* === Counter / toggle === */
+.counter-row{display:flex;gap:8px;align-items:center}
+.counter{
+  display:flex;align-items:center;gap:0;border:1px solid var(--paper-3);
+  border-radius:var(--radius-sm);background:var(--paper);overflow:hidden;
+}
+.counter button{
+  width:36px;height:38px;border:none;background:transparent;color:var(--fairway);
+  font-size:1.1rem;cursor:pointer;font-weight:700;transition:all .15s;
+}
+.counter button:hover{background:var(--paper-2)}
+.counter-val{
+  min-width:38px;text-align:center;font-family:'Cormorant Garamond',serif;
+  font-size:1.3rem;font-weight:700;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.toggle{
+  padding:8px 14px;border-radius:var(--radius-sm);
+  background:var(--paper);border:1.5px solid var(--paper-3);
+  font-size:0.8rem;font-weight:600;color:var(--ink-soft);cursor:pointer;transition:all .2s;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.toggle:hover{border-color:var(--fairway);color:var(--fairway)}
+.toggle.active{
+  background:var(--sand);border-color:#b89860;color:#5a4015;
+  box-shadow:0 2px 6px rgba(220,196,136,.5);
+}
+.toggle.active.water{background:var(--water);color:var(--paper);border-color:var(--water)}
+
+/* Hole controls layout */
+.entry-grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:640px){
+  .entry-grid{grid-template-columns:1fr 1fr}
+  .entry-grid .full{grid-column:span 2}
+}
+.subcard{
+  background:rgba(245,240,225,.55);
+  border:1px solid var(--paper-3);
+  border-radius:var(--radius-sm);
+  padding:13px 14px;
+}
+
+/* === Hole strip (mini scorecard) === */
+.strip{
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(36px,1fr);
+  gap:0;background:var(--paper-3);border:1px solid var(--paper-shadow);
+  border-radius:var(--radius-sm);overflow:hidden;margin-top:14px;
+  font-size:0.7rem;
+}
+.strip-cell{
+  background:var(--paper);
+  padding:7px 4px;text-align:center;border-right:1px solid var(--paper-3);
+  cursor:pointer;transition:all .15s;
+  min-width:0;
+}
+.strip-cell:last-child{border-right:none}
+.strip-cell:hover{background:var(--paper-2)}
+.strip-cell.current{background:linear-gradient(180deg, rgba(184,134,11,.2), rgba(184,134,11,.08));position:relative}
+.strip-cell.current::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--brass)}
+.strip-hole{font-size:0.6rem;color:var(--ink-mute);font-weight:700;letter-spacing:0.05em}
+.strip-score{font-family:'Cormorant Garamond',serif;font-size:1.05rem;font-weight:700;color:var(--ink);margin-top:1px;font-variant-numeric:tabular-nums;line-height:1.1}
+.strip-score.eagle{color:var(--brass)}
+.strip-score.birdie{color:var(--green-good)}
+.strip-score.bogey{color:var(--rough)}
+.strip-score.dbl{color:var(--red)}
+.strip-score.empty{color:var(--paper-3)}
+
+/* === Rounds list === */
+.round-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-bottom:1px solid var(--paper-3);
+  cursor:pointer;transition:all .15s;
+}
+.round-item:hover{background:var(--paper-2)}
+.round-item:last-child{border-bottom:none}
+.round-l{flex:1;min-width:0}
+.round-course{font-family:'Cormorant Garamond',serif;font-size:1.1rem;font-weight:700;color:var(--fairway);margin-bottom:2px}
+.round-date{font-size:0.74rem;color:var(--ink-mute);font-weight:500}
+.round-score{text-align:right;flex-shrink:0}
+.round-num{font-family:'Cormorant Garamond',serif;font-size:1.7rem;font-weight:700;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.round-vs-par{font-size:0.75rem;font-weight:700;margin-top:2px}
+.round-vs-par.under{color:var(--green-good)}
+.round-vs-par.over{color:var(--red)}
+.round-vs-par.even{color:var(--ink-mute)}
+
+/* === Charts === */
+.chart-wrap{position:relative;height:240px;margin-top:8px}
+
+/* === Empty state === */
+.empty{
+  text-align:center;padding:30px 20px;color:var(--ink-mute);
+}
+.empty-icon{font-size:2.4rem;margin-bottom:8px;opacity:.5}
+.empty-msg{font-family:'Cormorant Garamond',serif;font-size:1.2rem;font-style:italic;margin-bottom:4px;color:var(--ink-soft)}
+.empty-sub{font-size:0.82rem}
+
+/* === Course editor === */
+.holes-table{
+  width:100%;border-collapse:collapse;font-size:0.8rem;
+  background:var(--paper);border:1px solid var(--paper-3);border-radius:var(--radius-sm);overflow:hidden;
+  margin-top:8px;
+}
+.holes-table th{
+  background:linear-gradient(180deg, var(--fairway), var(--fairway-2));
+  color:var(--paper);font-weight:700;padding:9px 8px;text-align:center;
+  font-size:0.7rem;letter-spacing:0.08em;text-transform:uppercase;
+}
+.holes-table td{
+  padding:7px 6px;text-align:center;border-bottom:1px solid var(--paper-3);
+  font-variant-numeric:tabular-nums;
+}
+.holes-table tr:nth-child(even) td{background:rgba(237,228,204,.4)}
+.holes-table tr:last-child td{border-bottom:none}
+.holes-table tr.subtotal td{background:rgba(184,134,11,.1);font-weight:700;color:var(--fairway);font-family:'Cormorant Garamond',serif}
+.holes-table input{
+  width:50px;border:1px solid var(--paper-3);background:var(--paper);
+  border-radius:5px;padding:3px 5px;text-align:center;font-family:inherit;font-size:0.82rem;font-variant-numeric:tabular-nums;
+}
+.holes-table input:focus{outline:none;border-color:var(--fairway);box-shadow:0 0 0 2px var(--fairway-glow)}
+
+/* === Strokes-gained breakdown === */
+.sg-row{
+  display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--paper-3);
+}
+.sg-row:last-child{border-bottom:none}
+.sg-label{
+  font-size:0.85rem;font-weight:600;color:var(--ink-soft);width:120px;flex-shrink:0;
+}
+.sg-bar-track{
+  flex:1;height:22px;background:var(--paper-3);border-radius:11px;overflow:hidden;position:relative;
+}
+.sg-bar-center{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(60,40,10,.4);z-index:2}
+.sg-bar-fill{
+  position:absolute;top:0;bottom:0;
+  border-radius:11px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.1);
+  transition:all .5s cubic-bezier(.5,.2,.2,1);
+}
+.sg-bar-fill.gained{background:linear-gradient(90deg, var(--fairway-3), var(--green-good));right:50%}
+.sg-bar-fill.lost{background:linear-gradient(90deg, var(--red-2), var(--red));left:50%}
+.sg-val{
+  width:60px;text-align:right;font-family:'Cormorant Garamond',serif;
+  font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;flex-shrink:0;
+}
+.sg-val.gained{color:var(--green-good)}
+.sg-val.lost{color:var(--red)}
+.sg-val.even{color:var(--ink-mute)}
+
+/* === Recent activity / list === */
+.list{background:var(--paper);border:1px solid var(--paper-3);border-radius:var(--radius-sm);overflow:hidden}
+
+/* === Modal === */
+.modal-backdrop{
+  position:fixed;inset:0;background:rgba(60,40,10,.5);
+  display:none;align-items:center;justify-content:center;z-index:200;
+  padding:20px;backdrop-filter:blur(3px);
+  animation:fadeIn .2s;
+}
+.modal-backdrop.show{display:flex}
+.modal{
+  background:var(--paper);border:1px solid var(--paper-3);border-radius:var(--radius);
+  padding:22px;max-width:520px;width:100%;max-height:85vh;overflow-y:auto;
+  box-shadow:var(--shadow-lg);
+}
+.modal-title{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;color:var(--fairway);margin-bottom:12px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;border-top:1px solid var(--paper-3);padding-top:14px}
+
+/* === Round summary === */
+.summary-card{
+  background:linear-gradient(135deg, rgba(45,80,22,.97), rgba(61,107,31,.92));
+  color:var(--paper);border:none;
+}
+.summary-card .card-title{color:var(--paper)}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:8px}
+.summary-stat{
+  background:rgba(245,240,225,.1);border:1px solid rgba(245,240,225,.2);
+  border-radius:var(--radius-sm);padding:11px;text-align:center;
+}
+.summary-val{
+  font-family:'Cormorant Garamond',serif;font-size:1.6rem;font-weight:700;line-height:1;
+  font-variant-numeric:tabular-nums;color:var(--paper);
+}
+.summary-lbl{font-size:0.62rem;text-transform:uppercase;font-weight:700;letter-spacing:0.1em;color:rgba(245,240,225,.7);margin-top:5px}
+
+/* === Course detail mini-stats === */
+.tag{
+  display:inline-block;padding:3px 9px;border-radius:10px;font-size:0.68rem;font-weight:700;
+  background:var(--paper-3);color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;
+}
+.tag.green{background:rgba(45,122,62,.15);color:var(--green-good)}
+.tag.red{background:rgba(164,52,26,.13);color:var(--red)}
+.tag.brass{background:rgba(184,134,11,.15);color:var(--brass)}
+
+/* helpers */
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.mt-8{margin-top:8px}.mt-12{margin-top:12px}.mt-16{margin-top:16px}
+.mb-8{margin-bottom:8px}.mb-12{margin-bottom:12px}
+.muted{color:var(--ink-mute);font-size:0.8rem}
+.hidden{display:none !important}
+.divider{height:1px;background:var(--paper-3);margin:14px 0;border:none}
+
+/* paper decorations */
+.paper-fold{
+  position:absolute;top:0;right:0;
+  width:30px;height:30px;
+  background:linear-gradient(225deg, var(--paper-3) 0%, var(--paper-3) 50%, transparent 50%);
+  border-bottom-left-radius:6px;
+  pointer-events:none;
+  opacity:.6;
+}
+
+/* === Hole map (shot-by-shot) === */
+.hole-map-wrap{
+  position:relative;max-width:300px;margin:0 auto;
+  background:rgba(245,240,225,.3);
+  border-radius:var(--radius-sm);overflow:hidden;
+  border:1px solid var(--paper-3);
+  box-shadow:inset 0 1px 3px rgba(60,40,10,.1), var(--shadow-sm);
+}
+.hole-map{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation;background:#5c4a1f}
+.hole-map .zone-tee{cursor:pointer}
+.shot-pin circle{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.shot-pin.pending circle{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.95}50%{opacity:.55}}
+.shot-pin.holed-pin circle:first-child{stroke:var(--brass-2);stroke-width:2.5}
+
+/* Club picker (inline) */
+.club-picker{
+  background:linear-gradient(180deg, rgba(245,240,225,.95), rgba(237,228,204,.88));
+  border:1.5px solid var(--brass);
+  border-radius:var(--radius-sm);
+  padding:13px 14px;margin-top:12px;
+  box-shadow:0 4px 14px rgba(184,134,11,.15);
+  animation:slideUp .25s cubic-bezier(.5,.2,.2,1);
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.cp-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:0.85rem;color:var(--ink-soft);font-weight:600;gap:8px;flex-wrap:wrap}
+.cp-header b{color:var(--fairway);font-family:'Cormorant Garamond',serif;font-size:1.15rem;font-weight:700}
+.lie-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.lie-chip{
+  padding:5px 10px;border-radius:14px;background:var(--paper);
+  border:1.5px solid var(--paper-3);font-size:0.72rem;font-weight:700;
+  color:var(--ink-soft);cursor:pointer;transition:all .15s;text-transform:uppercase;letter-spacing:0.04em;
+}
+.lie-chip:hover{border-color:var(--fairway);color:var(--fairway)}
+.lie-chip.active{background:var(--fairway);color:var(--paper);border-color:var(--fairway);box-shadow:0 2px 5px rgba(45,80,22,.3)}
+.lie-chip.active.tee{background:#3a2818;border-color:#3a2818}
+.lie-chip.active.sand{background:#b89860;border-color:#a08850;color:#3a2818}
+.lie-chip.active.green{background:var(--green-good);border-color:var(--green-good)}
+.lie-chip.active.water{background:var(--water);border-color:var(--water)}
+.lie-chip.active.rough{background:var(--rough);border-color:var(--rough)}
+.club-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+@media(min-width:480px){.club-grid{grid-template-columns:repeat(8,1fr)}}
+.club-chip{
+  padding:9px 4px;border-radius:var(--radius-sm);
+  background:var(--paper);border:1.5px solid var(--paper-3);
+  font-family:'Cormorant Garamond',serif;font-size:0.92rem;font-weight:700;color:var(--ink);
+  cursor:pointer;transition:all .15s;text-align:center;line-height:1;
+}
+.club-chip:hover{border-color:var(--fairway);color:var(--fairway);transform:translateY(-1px)}
+.club-chip.recommended{border-color:var(--brass);background:linear-gradient(180deg, rgba(184,134,11,.12), rgba(184,134,11,.04));color:var(--brass)}
+.holed-check{
+  display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  padding:6px 12px;border-radius:14px;background:var(--paper);border:1.5px solid var(--paper-3);transition:all .15s;
+}
+.holed-check.checked{background:rgba(184,134,11,.13);border-color:var(--brass);color:var(--brass)}
+.holed-check input{margin:0}
+
+/* Shot list */
+.shot-list{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.shot-row{
+  display:flex;align-items:center;gap:9px;
+  padding:7px 11px;background:rgba(245,240,225,.55);
+  border:1px solid var(--paper-3);border-radius:var(--radius-sm);
+  font-size:0.78rem;
+}
+.shot-row .shot-n{
+  width:22px;height:22px;border-radius:50%;color:var(--paper);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:0.7rem;flex-shrink:0;
+}
+.shot-row .shot-club{font-weight:700;color:var(--ink);min-width:48px;font-family:'Cormorant Garamond',serif;font-size:0.92rem}
+.shot-row .shot-meta{font-size:0.72rem;color:var(--ink-mute);flex:1;font-style:italic}
+.shot-row .shot-meta b{color:var(--ink-soft);font-style:normal;font-weight:700}
+.shot-row .shot-actions{display:flex;gap:4px}
+.shot-row .shot-actions button{
+  background:none;border:1px solid var(--paper-3);color:var(--ink-mute);
+  width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;transition:all .15s;
+}
+.shot-row .shot-actions button:hover{border-color:var(--fairway);color:var(--fairway)}
+.shot-row .shot-actions button.active{background:var(--brass);border-color:var(--brass);color:var(--paper)}
+.shot-row.holed{background:rgba(184,134,11,.13);border-color:var(--brass);box-shadow:0 0 0 1px var(--brass-2)}
+
+/* Lie-color pin tokens */
+.lie-tee{background:#3a2818;color:var(--paper)}
+.lie-fairway{background:#3d6b1f;color:var(--paper)}
+.lie-rough{background:var(--rough);color:var(--paper)}
+.lie-sand{background:#b89860;color:#3a2818}
+.lie-green{background:var(--green-good);color:var(--paper)}
+.lie-water{background:var(--water);color:var(--paper)}
+
+/* Hole score display */
+.hole-score-big{font-family:'Cormorant Garamond',serif;font-size:2.6rem;font-weight:700;color:var(--fairway);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
+.hole-score-tag{font-size:0.7rem;font-weight:800;color:var(--ink-mute);text-transform:uppercase;letter-spacing:0.12em;margin-top:3px}
+.hole-score-tag.eagle{color:var(--brass)}
+.hole-score-tag.birdie{color:var(--green-good)}
+.hole-score-tag.par{color:var(--ink-soft)}
+.hole-score-tag.bogey{color:var(--rough)}
+.hole-score-tag.dbl,.hole-score-tag.tpl{color:var(--red)}
+
+.derived-stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:0.7rem}
+.derived-stat{
+  padding:3px 9px;border-radius:10px;background:var(--paper);
+  border:1px solid var(--paper-3);font-weight:700;color:var(--ink-soft);
+  text-transform:uppercase;letter-spacing:0.06em;
+}
+.derived-stat.gir{background:rgba(45,122,62,.13);color:var(--green-good);border-color:rgba(45,122,62,.3)}
+.derived-stat.miss{background:rgba(164,52,26,.1);color:var(--red);border-color:rgba(164,52,26,.25)}
+.derived-stat.fwy{background:rgba(45,122,62,.13);color:var(--green-good);border-color:rgba(45,122,62,.3)}
+
+.map-help{text-align:center;font-size:0.72rem;color:var(--ink-mute);font-weight:600;margin-top:6px;font-style:italic}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translate(-50%, 80px);
+  background:var(--fairway);color:var(--paper);
+  padding:11px 18px;border-radius:24px;
+  font-size:0.85rem;font-weight:600;
+  box-shadow:var(--shadow-lg);
+  z-index:300;opacity:0;transition:all .35s cubic-bezier(.5,.2,.2,1);
+  pointer-events:none;
+}
+.toast.show{transform:translate(-50%, 0);opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">⛳</div>
+    <div>
+      <div class="logo-text">Caddie</div>
+      <div class="logo-sub">Lucas's Round Book</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="icon-btn hidden" id="installBtn" title="Install app" style="background:var(--fairway);color:var(--paper);border-color:var(--fairway)">＋</button>
+    <button class="icon-btn" id="exportBtn" title="Export data">↓</button>
+    <button class="icon-btn" id="importBtn" title="Import data">↑</button>
+  </div>
+</header>
+
+<nav>
+  <button data-tab="round" class="active">Round</button>
+  <button data-tab="dashboard">Dashboard</button>
+  <button data-tab="rounds">Rounds</button>
+  <button data-tab="stats">Stats</button>
+  <button data-tab="courses">Courses</button>
+</nav>
+
+<main>
+
+  <!-- ROUND TAB -->
+  <section id="round" class="active">
+    <!-- Setup view (shown when no active round) -->
+    <div id="setupView">
+      <div class="card">
+        <div class="card-title">Tee it up</div>
+        <div class="card-sub">Pick a course and we'll walk through it together, hole by hole.</div>
+        <div class="course-grid" id="courseGrid"></div>
+
+        <div id="setupOptions" class="hidden mt-16">
+          <div class="section-label">How many holes</div>
+          <div class="setup-row" id="holesChips"></div>
+          <div class="section-label mt-16">Round date</div>
+          <input type="date" id="roundDate" class="chip" style="font-family:inherit;padding:9px 14px">
+
+          <div class="mt-16 row between">
+            <button class="btn btn-ghost" onclick="cancelSetup()">← Back</button>
+            <button class="btn btn-primary" onclick="beginRound()">Begin round →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live entry view (shown during an active round) -->
+    <div id="entryView" class="hidden">
+      <div class="card" style="padding:14px 16px">
+        <div id="entryCourseHeader" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div>
+            <div style="font-family:'Cormorant Garamond',serif;font-size:1.05rem;font-weight:700;color:var(--fairway)" id="entryCourseName"></div>
+            <div style="font-size:0.72rem;color:var(--ink-mute);font-weight:500" id="entryRoundMeta"></div>
+          </div>
+          <button class="btn-ghost btn" onclick="abandonRound()">Cancel round</button>
+        </div>
+        <div class="hole-progress"><div class="hole-progress-bar" id="progressBar"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="hole-header">
+          <div class="hole-nav">
+            <button id="prevHole" onclick="navHole(-1)">‹</button>
+          </div>
+          <div class="hole-title">
+            <div class="hole-num" id="holeNum">1</div>
+            <div class="hole-meta" id="holeMeta">Par 4 · 380y</div>
+          </div>
+          <div class="hole-nav">
+            <button id="nextHole" onclick="navHole(1)">›</button>
+          </div>
+        </div>
+
+        <div class="entry-grid">
+          <div class="full">
+            <div class="row between" style="align-items:flex-start;margin-bottom:8px;gap:14px">
+              <div style="flex:1">
+                <div class="section-label">Tap the map for each shot</div>
+                <div class="muted" style="font-size:0.73rem;font-style:italic">Tap where the ball landed. Pick a club. Repeat.</div>
+              </div>
+              <div style="text-align:right">
+                <div class="hole-score-big" id="holeScore">—</div>
+                <div class="hole-score-tag" id="holeScoreTag">no shots yet</div>
+              </div>
+            </div>
+
+            <div class="hole-map-wrap">
+              <svg class="hole-map" viewBox="0 0 200 280" id="holeMap" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+            <div class="map-help" id="mapHelp">Shot 1 — tap where the tee shot landed</div>
+
+            <div class="derived-stats" id="derivedStats"></div>
+          </div>
+
+          <div class="full hidden" id="clubPicker"></div>
+
+          <div class="full">
+            <div class="row between" style="margin-bottom:6px">
+              <div class="section-label" style="margin-bottom:0">Shots <span id="shotCount" style="color:var(--ink);font-family:'Cormorant Garamond',serif;font-size:0.95rem;letter-spacing:0">0</span></div>
+              <div class="row" style="gap:6px">
+                <button class="btn btn-ghost" style="padding:5px 10px;font-size:0.76rem" onclick="undoShot()" id="undoBtn">↶ Undo</button>
+                <button class="btn btn-ghost" style="padding:5px 10px;font-size:0.76rem;color:var(--red)" onclick="clearShots()" id="clearBtn">Reset hole</button>
+              </div>
+            </div>
+            <div class="shot-list" id="shotList"></div>
+          </div>
+
+          <div class="full">
+            <div class="row" style="justify-content:flex-start;gap:18px;flex-wrap:wrap">
+              <div>
+                <div class="section-label">Penalty strokes</div>
+                <div class="counter">
+                  <button onclick="adjustPenalty(-1)">−</button>
+                  <div class="counter-val" id="penaltyVal">0</div>
+                  <button onclick="adjustPenalty(1)">+</button>
+                </div>
+                <div class="muted" style="font-size:0.7rem;margin-top:4px;max-width:200px">For OB / lost ball / water drops — added to score, no shot drawn.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="strip" id="strip"></div>
+
+        <div class="row between mt-12" style="gap:8px">
+          <button class="btn btn-ghost" onclick="navHole(-1)" id="prevHoleBtn">← Previous</button>
+          <button class="btn btn-primary" onclick="navHole(1)" id="nextHoleBtn">Next hole →</button>
+        </div>
+        <div id="finishWrap" class="hidden mt-12" style="text-align:center">
+          <button class="btn btn-brass" onclick="finishRound()" style="padding:13px 26px;font-size:1rem">Sign the card ✓</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD TAB -->
+  <section id="dashboard">
+    <div class="hero">
+      <div class="hero-label">Caddie's note</div>
+      <div class="hero-line" id="caddieLine">Welcome, boss. Let's put a few rounds in the book and I'll give you the read.</div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-num" id="heroRounds">0</div>
+          <div class="hero-stat-lbl">Rounds played</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num" id="heroAvg">—</div>
+          <div class="hero-stat-lbl">Avg vs par</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num" id="heroBest">—</div>
+          <div class="hero-stat-lbl">Best round</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Where you're winning and losing shots</div>
+      <div class="card-sub">Strokes gained / lost vs amateur baselines, averaged across rounds.</div>
+      <div id="sgBreakdown"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Headline numbers</div>
+      <div class="stat-grid" id="headlineStats"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Score progression</div>
+      <div class="card-sub">Vs par, last 20 rounds.</div>
+      <div class="chart-wrap"><canvas id="progChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Miss tendency</div>
+      <div class="card-sub">When you miss the fairway and green, where does it usually go?</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="missGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent rounds</div>
+      <div class="list" id="recentList"></div>
+    </div>
+  </section>
+
+  <!-- ROUNDS LIST TAB -->
+  <section id="rounds">
+    <div class="card">
+      <div class="card-title">All rounds</div>
+      <div class="card-sub">Tap any round to see the scorecard and detail.</div>
+      <div class="list" id="roundsList"></div>
+    </div>
+  </section>
+
+  <!-- STATS TAB -->
+  <section id="stats">
+    <div class="card">
+      <div class="card-title">Career stats</div>
+      <div class="card-sub">Across all completed rounds.</div>
+      <div class="stat-grid" id="careerStats"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">By par</div>
+      <div class="card-sub">How you score on par 3s, 4s, and 5s.</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="parChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Putts distribution</div>
+      <div class="card-sub">Putts per hole, how often you 1-/2-/3-putt.</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="puttsChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">By course</div>
+      <div id="courseStats"></div>
+    </div>
+  </section>
+
+  <!-- COURSES TAB -->
+  <section id="courses">
+    <div id="coursesView"></div>
+  </section>
+
+</main>
+
+<!-- Round detail modal -->
+<div class="modal-backdrop" id="roundModal">
+  <div class="modal" id="roundModalInner"></div>
+</div>
+
+<!-- Course edit modal -->
+<div class="modal-backdrop" id="courseModal">
+  <div class="modal" id="courseModalInner"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   SHOT TRACKING CONSTANTS
+   ========================================================= */
+const CLUBS = [
+  {k:'D',  label:'Dr',  full:'Driver'},
+  {k:'3W', label:'3W',  full:'3 Wood'},
+  {k:'5W', label:'5W',  full:'5 Wood'},
+  {k:'H',  label:'Hyb', full:'Hybrid'},
+  {k:'4i', label:'4i',  full:'4 Iron'},
+  {k:'5i', label:'5i',  full:'5 Iron'},
+  {k:'6i', label:'6i',  full:'6 Iron'},
+  {k:'7i', label:'7i',  full:'7 Iron'},
+  {k:'8i', label:'8i',  full:'8 Iron'},
+  {k:'9i', label:'9i',  full:'9 Iron'},
+  {k:'PW', label:'PW',  full:'Pitching Wedge'},
+  {k:'GW', label:'GW',  full:'Gap Wedge'},
+  {k:'SW', label:'SW',  full:'Sand Wedge'},
+  {k:'LW', label:'LW',  full:'Lob Wedge'},
+  {k:'P',  label:'P',   full:'Putter'}
+];
+const CLUB_BY_K = Object.fromEntries(CLUBS.map(c=>[c.k,c]));
+
+const LIES = [
+  {k:'tee',     label:'Tee'},
+  {k:'fairway', label:'Fairway'},
+  {k:'rough',   label:'Rough'},
+  {k:'sand',    label:'Sand'},
+  {k:'green',   label:'Green'},
+  {k:'water',   label:'Water'}
+];
+
+function lieColor(lie){
+  return ({tee:'#3a2818', fairway:'#3d6b1f', rough:'#7a6128', sand:'#b89860', green:'#2d7a3e', water:'#3b6e8c'})[lie] || '#3a4732';
+}
+
+// Hole map zones — used to infer lie from a position
+const BUNKERS = [
+  {x:72,  y:68, r:11},
+  {x:130, y:65, r:10},
+  {x:118, y:170, r:9}
+];
+function inferLieFromPos(x, y, par){
+  // green at (100, 50) r=30
+  if (Math.hypot(x-100, y-50) < 30) return 'green';
+  // tee box at x [80,120] y [248,262]
+  if (x>78 && x<122 && y>246 && y<264) return 'tee';
+  if (par !== 3) {
+    for (const b of BUNKERS) if (Math.hypot(x-b.x, y-b.y) < b.r) return 'sand';
+    // fairway tapered trapezoid from (70,235) → (130,235) → (118,90) → (82,90)
+    if (y >= 90 && y <= 235) {
+      const t = (235 - y) / (235 - 90);
+      const halfW = (60 - (60-36)*t) / 2;
+      if (Math.abs(x - 100) < halfW) return 'fairway';
+    }
+  } else {
+    // par 3 — only the two greenside bunkers count
+    if (Math.hypot(x-76, y-72) < 11) return 'sand';
+    if (Math.hypot(x-128, y-68) < 11) return 'sand';
+  }
+  return 'rough';
+}
+
+function greenMissZoneFromPos(x, y){
+  const dx = x - 100, dy = y - 50;
+  const ang = Math.atan2(-dy, dx) * 180/Math.PI; // 0=E, 90=N, -90=S
+  if (ang > 67.5 && ang <= 112.5) return 'N';
+  if (ang > 22.5 && ang <= 67.5)  return 'NE';
+  if (ang > -22.5 && ang <= 22.5) return 'E';
+  if (ang > -67.5 && ang <= -22.5)return 'SE';
+  if (ang > -112.5 && ang <= -67.5)return 'S';
+  if (ang > -157.5 && ang <= -112.5)return 'SW';
+  if (ang > 112.5 && ang <= 157.5) return 'NW';
+  return 'W';
+}
+
+// Re-derive h.score / fairway / girHit / putts / sand from h.shots so existing stat logic keeps working.
+function syncHoleFromShots(h){
+  const shots = h.shots || [];
+  if (!shots.length){
+    h.score=null; h.fairway=null; h.girHit=null;
+    h.greenMissZone=null; h.putts=null; h.sand=false;
+    return;
+  }
+  h.score = shots.length + (h.penalty || 0);
+  h.putts = shots.filter(s => s.lie === 'green').length;
+  h.sand  = shots.some(s => s.lie === 'sand');
+
+  // Fairway hit (par 4/5 only)
+  if (h.par !== 3 && shots.length >= 2){
+    const s2 = shots[1];
+    if (s2.lie === 'fairway') h.fairway = 'M';
+    else if (s2.lie === 'rough' || s2.lie === 'sand' || s2.lie === 'water') h.fairway = shots[0].x < 100 ? 'L' : 'R';
+    else h.fairway = null;
+  } else h.fairway = null;
+
+  // GIR
+  let girStrokes = -1;
+  for (let i=1; i<shots.length; i++){
+    if (shots[i].lie === 'green'){ girStrokes = i; break; }
+  }
+  if (girStrokes < 0){
+    const holedIdx = shots.findIndex(s => s.holed);
+    h.girHit = (holedIdx >= 0 && (holedIdx+1) <= h.par-2);
+  } else {
+    h.girHit = girStrokes <= h.par - 2;
+  }
+
+  // Green miss zone — for stats compatibility
+  if (h.girHit === false){
+    // Use the approach attempt's landing position (where shot par-2 ended, i.e. start of shot par-1)
+    const approachLand = shots[h.par - 2]?.x != null ? shots[h.par - 2] : shots[shots.length-1];
+    h.greenMissZone = greenMissZoneFromPos(approachLand.x, approachLand.y);
+  } else h.greenMissZone = null;
+}
+
+/* =========================================================
+   STATE & PERSISTENCE
+   ========================================================= */
+const KEYS = {rounds:'gt_rounds', courses:'gt_courses', active:'gt_active', settings:'gt_settings'};
+
+const DEFAULT_COURSES = [
+  {
+    id:'alresford', name:'Alresford Golf Club', location:'Hampshire, England', flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿', totalHoles:18,
+    holes:[
+      {hole:1,par:4,yardage:350,si:11},{hole:2,par:3,yardage:170,si:15},{hole:3,par:4,yardage:380,si:5},
+      {hole:4,par:4,yardage:410,si:1},{hole:5,par:5,yardage:510,si:7},{hole:6,par:3,yardage:155,si:17},
+      {hole:7,par:4,yardage:365,si:9},{hole:8,par:4,yardage:340,si:13},{hole:9,par:4,yardage:395,si:3},
+      {hole:10,par:4,yardage:380,si:6},{hole:11,par:3,yardage:180,si:14},{hole:12,par:4,yardage:360,si:10},
+      {hole:13,par:4,yardage:400,si:2},{hole:14,par:4,yardage:350,si:12},{hole:15,par:5,yardage:480,si:8},
+      {hole:16,par:3,yardage:145,si:18},{hole:17,par:4,yardage:370,si:16},{hole:18,par:4,yardage:390,si:4}
+    ]
+  },
+  {
+    id:'pinecliffs', name:'Pine Cliffs Golf', location:'Algarve, Portugal', flag:'🇵🇹', totalHoles:9,
+    holes:[
+      {hole:1,par:4,yardage:320,si:5},{hole:2,par:3,yardage:165,si:7},{hole:3,par:4,yardage:340,si:3},
+      {hole:4,par:4,yardage:350,si:1},{hole:5,par:3,yardage:145,si:9},{hole:6,par:4,yardage:360,si:2},
+      {hole:7,par:3,yardage:175,si:6},{hole:8,par:4,yardage:380,si:4},{hole:9,par:4,yardage:310,si:8}
+    ]
+  },
+  {
+    id:'liphook', name:'Liphook Golf Club', location:'Hampshire, England', flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿', totalHoles:18,
+    holes:[
+      {hole:1,par:4,yardage:365,si:11},{hole:2,par:4,yardage:395,si:3},{hole:3,par:3,yardage:175,si:15},
+      {hole:4,par:4,yardage:380,si:5},{hole:5,par:5,yardage:510,si:9},{hole:6,par:4,yardage:360,si:13},
+      {hole:7,par:3,yardage:165,si:17},{hole:8,par:4,yardage:410,si:1},{hole:9,par:4,yardage:380,si:7},
+      {hole:10,par:4,yardage:390,si:4},{hole:11,par:3,yardage:185,si:14},{hole:12,par:4,yardage:405,si:2},
+      {hole:13,par:5,yardage:525,si:10},{hole:14,par:4,yardage:370,si:8},{hole:15,par:4,yardage:360,si:12},
+      {hole:16,par:3,yardage:170,si:18},{hole:17,par:4,yardage:395,si:6},{hole:18,par:4,yardage:415,si:16}
+    ]
+  }
+];
+
+const BASELINES = {
+  fairwayPct: 0.55,            // amateur baseline ~55% fairways
+  girByPar: {3:0.35, 4:0.30, 5:0.50},
+  scrambling: 0.25,            // par-save when missing GIR
+  puttsPerHole: 1.95,
+  threePuttRate: 0.10
+};
+
+let state = {rounds:[], courses:[], active:null};
+
+function load(){
+  try{
+    state.rounds = JSON.parse(localStorage.getItem(KEYS.rounds) || '[]');
+    state.courses = JSON.parse(localStorage.getItem(KEYS.courses) || 'null') || JSON.parse(JSON.stringify(DEFAULT_COURSES));
+    state.active = JSON.parse(localStorage.getItem(KEYS.active) || 'null');
+  }catch(e){
+    console.error('load failed', e);
+    state.rounds=[]; state.courses=JSON.parse(JSON.stringify(DEFAULT_COURSES)); state.active=null;
+  }
+}
+function save(){
+  localStorage.setItem(KEYS.rounds, JSON.stringify(state.rounds));
+  localStorage.setItem(KEYS.courses, JSON.stringify(state.courses));
+  if(state.active) localStorage.setItem(KEYS.active, JSON.stringify(state.active));
+  else localStorage.removeItem(KEYS.active);
+}
+
+/* =========================================================
+   UTILITIES
+   ========================================================= */
+function $(sel, root=document){return root.querySelector(sel)}
+function $$(sel, root=document){return [...root.querySelectorAll(sel)]}
+function uid(){return Math.random().toString(36).slice(2,10)}
+function fmtDate(iso){
+  const d = new Date(iso+'T00:00:00');
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+}
+function todayISO(){
+  const d = new Date(); const off = d.getTimezoneOffset();
+  return new Date(d.getTime()-off*60000).toISOString().slice(0,10);
+}
+function scoreLabel(score, par){
+  const d = score - par;
+  if(score === 1) return 'ACE';
+  if(d <= -2) return 'EAGLE';
+  if(d === -1) return 'BIRDIE';
+  if(d === 0) return 'PAR';
+  if(d === 1) return 'BOGEY';
+  if(d === 2) return 'DOUBLE';
+  if(d === 3) return 'TRIPLE';
+  if(d >= 4) return '+'+d;
+  return '';
+}
+function scoreClass(score, par){
+  if(score == null) return 'empty';
+  const d = score - par;
+  if(d <= -2) return 'eagle';
+  if(d === -1) return 'birdie';
+  if(d === 0) return 'par';
+  if(d === 1) return 'bogey';
+  if(d >= 2) return 'dbl';
+  return '';
+}
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+function switchTab(name){
+  $$('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  $$('section').forEach(s=>s.classList.toggle('active', s.id===name));
+  if(name==='dashboard') renderDashboard();
+  if(name==='rounds') renderRoundsList();
+  if(name==='stats') renderStats();
+  if(name==='courses') renderCourses();
+  if(name==='round') renderRoundTab();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$$('nav button').forEach(b=>b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
+
+/* =========================================================
+   ROUND TAB — setup
+   ========================================================= */
+let setup = {courseId:null, holes:18, nineType:'full', date:todayISO()};
+
+function renderRoundTab(){
+  if(state.active){
+    $('#setupView').classList.add('hidden');
+    $('#entryView').classList.remove('hidden');
+    renderEntry();
+  } else {
+    $('#setupView').classList.remove('hidden');
+    $('#entryView').classList.add('hidden');
+    renderCoursePicker();
+    $('#setupOptions').classList.add('hidden');
+  }
+}
+
+function renderCoursePicker(){
+  const grid = $('#courseGrid');
+  grid.innerHTML = state.courses.map(c=>{
+    const totalPar = c.holes.reduce((s,h)=>s+h.par,0);
+    const totalYds = c.holes.reduce((s,h)=>s+(h.yardage||0),0);
+    return `
+      <div class="course-card ${setup.courseId===c.id?'selected':''}" onclick="selectCourse('${c.id}')">
+        <div class="course-flag">${c.flag||''}</div>
+        <div class="course-name">${c.name}</div>
+        <div class="course-loc">${c.location}</div>
+        <div class="course-meta">
+          <span><b>${c.totalHoles}</b> holes</span>
+          <span>Par <b>${totalPar}</b></span>
+          ${totalYds?`<span><b>${totalYds.toLocaleString()}</b>y</span>`:''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function selectCourse(id){
+  setup.courseId = id;
+  const c = state.courses.find(x=>x.id===id);
+  setup.holes = c.totalHoles === 9 ? 9 : 18;
+  setup.nineType = c.totalHoles === 9 ? 'full' : 'full';
+  $('#roundDate').value = setup.date;
+  renderCoursePicker();
+  renderHolesChips();
+  $('#setupOptions').classList.remove('hidden');
+}
+
+function renderHolesChips(){
+  const c = state.courses.find(x=>x.id===setup.courseId);
+  if(!c) return;
+  const wrap = $('#holesChips');
+  if(c.totalHoles === 9){
+    wrap.innerHTML = `<div class="chip active">9 holes</div>`;
+    setup.holes = 9; setup.nineType = 'full';
+  } else {
+    wrap.innerHTML = `
+      <div class="chip ${setup.holes===18?'active':''}" onclick="setHoles(18,'full')">Full 18</div>
+      <div class="chip ${setup.holes===9 && setup.nineType==='front'?'active':''}" onclick="setHoles(9,'front')">Front 9</div>
+      <div class="chip ${setup.holes===9 && setup.nineType==='back'?'active':''}" onclick="setHoles(9,'back')">Back 9</div>
+    `;
+  }
+}
+function setHoles(n, type){
+  setup.holes = n; setup.nineType = type;
+  renderHolesChips();
+}
+function cancelSetup(){
+  setup.courseId = null;
+  renderCoursePicker();
+  $('#setupOptions').classList.add('hidden');
+}
+
+function beginRound(){
+  if(!setup.courseId){ toast('Pick a course first.'); return; }
+  const c = state.courses.find(x=>x.id===setup.courseId);
+  setup.date = $('#roundDate').value || todayISO();
+  let courseHoles;
+  if(setup.nineType === 'back' && c.totalHoles === 18) courseHoles = c.holes.slice(9);
+  else if(setup.nineType === 'front' && c.totalHoles === 18) courseHoles = c.holes.slice(0,9);
+  else courseHoles = c.holes.slice(0, setup.holes);
+  state.active = {
+    id: uid(),
+    date: setup.date,
+    courseId: c.id,
+    holesPlayed: setup.holes,
+    nineType: setup.nineType,
+    currentHole: 0,
+    holes: courseHoles.map(h=>({
+      hole:h.hole, par:h.par, yardage:h.yardage||null,
+      shots:[],
+      score:null, fairway:null, girHit:null, greenMissZone:null,
+      putts:null, sand:false, penalty:0
+    }))
+  };
+  save();
+  renderRoundTab();
+  toast(`On the tee. Good luck, boss.`);
+}
+
+/* =========================================================
+   ROUND TAB — live entry (shot-by-shot)
+   ========================================================= */
+function currentHole(){ return state.active?.holes[state.active.currentHole]; }
+
+let pendingShot = null;   // {x, y, lie, holed}
+
+function renderEntry(){
+  const r = state.active; if(!r) return;
+  const c = state.courses.find(x=>x.id===r.courseId);
+  const h = currentHole();
+  syncHoleFromShots(h);
+  $('#entryCourseName').textContent = c.name;
+  const nineLabel = r.nineType === 'front' ? 'Front 9' : r.nineType === 'back' ? 'Back 9' : (r.holesPlayed === 9 ? '9 holes' : 'Full 18');
+  $('#entryRoundMeta').textContent = `${nineLabel} · ${fmtDate(r.date)}`;
+  $('#holeNum').textContent = h.hole;
+  $('#holeMeta').textContent = `Par ${h.par}${h.yardage?' · '+h.yardage+'y':''}`;
+
+  const done = r.holes.filter(x=>x.score!=null).length;
+  $('#progressBar').style.width = (done / r.holes.length * 100) + '%';
+
+  $('#prevHole').disabled = r.currentHole === 0;
+  $('#nextHole').disabled = r.currentHole === r.holes.length - 1;
+  $('#prevHoleBtn').classList.toggle('hidden', r.currentHole===0);
+  const allDone = r.holes.every(x=>x.score!=null);
+  $('#finishWrap').classList.toggle('hidden', !allDone);
+  $('#nextHoleBtn').classList.toggle('hidden', r.currentHole === r.holes.length-1);
+
+  renderHoleMap(h);
+  renderShotList(h);
+  renderClubPicker(h);
+  renderHoleScore(h);
+  renderDerivedStats(h);
+  $('#penaltyVal').textContent = h.penalty || 0;
+  const shotN = (h.shots||[]).length;
+  $('#shotCount').textContent = shotN;
+  $('#undoBtn').disabled = !shotN && !pendingShot;
+  $('#clearBtn').disabled = !shotN && !pendingShot;
+  const lastHoled = h.shots && h.shots[shotN-1]?.holed;
+  $('#mapHelp').textContent = pendingShot
+    ? 'Pick a club below to log this shot.'
+    : lastHoled
+      ? 'Hole complete. Move to the next hole.'
+      : shotN === 0
+        ? 'Tap where your tee shot landed.'
+        : `Tap where shot ${shotN+1} landed.`;
+  renderStrip();
+}
+
+/* ---- Hole map ---- */
+function renderHoleMap(h){
+  const svg = $('#holeMap');
+  const isPar3 = h.par === 3;
+  const fairwayShape = isPar3 ? '' :
+    `<path d="M 70 235 L 130 235 L 118 90 L 82 90 Z" fill="#3d6b1f" stroke="#2d5016" stroke-width="0.5" opacity="0.95"/>`;
+  const bunkers = isPar3
+    ? `<ellipse cx="76" cy="72" rx="10" ry="7" fill="#dcc488" stroke="#b89860" stroke-width="0.6"/>
+       <ellipse cx="128" cy="68" rx="11" ry="7.5" fill="#dcc488" stroke="#b89860" stroke-width="0.6"/>`
+    : `<ellipse cx="72" cy="68" rx="10.5" ry="7" fill="#dcc488" stroke="#b89860" stroke-width="0.6"/>
+       <ellipse cx="130" cy="65" rx="9.5" ry="7" fill="#dcc488" stroke="#b89860" stroke-width="0.6"/>
+       <ellipse cx="118" cy="170" rx="8.5" ry="6.5" fill="#dcc488" stroke="#b89860" stroke-width="0.6"/>`;
+  const shots = h.shots || [];
+  let trail = '';
+  // tee → shot1 line
+  if (shots[0]) trail += `<line x1="100" y1="254" x2="${shots[0].x}" y2="${shots[0].y}" stroke="#f5f0e1" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.85"/>`;
+  for (let i=1;i<shots.length;i++){
+    trail += `<line x1="${shots[i-1].x}" y1="${shots[i-1].y}" x2="${shots[i].x}" y2="${shots[i].y}" stroke="#f5f0e1" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.85"/>`;
+  }
+  let pins = '';
+  shots.forEach((s,i)=>{
+    pins += `<g class="shot-pin ${s.holed?'holed-pin':''}">
+      <circle cx="${s.x}" cy="${s.y}" r="9.5" fill="${lieColor(s.lie === 'tee' ? (i>0?'rough':'tee') : s.lie)}" stroke="#f5f0e1" stroke-width="1.5"/>
+      <text x="${s.x}" y="${s.y+3.3}" text-anchor="middle" font-size="9" font-weight="800" fill="#f5f0e1">${i+1}</text>
+    </g>`;
+  });
+  if (pendingShot){
+    pins += `<g class="shot-pin pending">
+      <circle cx="${pendingShot.x}" cy="${pendingShot.y}" r="11" fill="${lieColor(pendingShot.lie)}" stroke="#f5f0e1" stroke-width="2" opacity="0.75"/>
+      <text x="${pendingShot.x}" y="${pendingShot.y+3.3}" text-anchor="middle" font-size="9" font-weight="800" fill="#f5f0e1">${shots.length+1}</text>
+    </g>`;
+  }
+
+  svg.innerHTML = `
+    <defs>
+      <pattern id="roughPat" patternUnits="userSpaceOnUse" width="6" height="6">
+        <rect width="6" height="6" fill="#5c4a1f"/>
+        <circle cx="2" cy="2" r="0.6" fill="#6f5a28" opacity="0.7"/>
+        <circle cx="4.5" cy="4" r="0.5" fill="#6f5a28" opacity="0.5"/>
+      </pattern>
+      <radialGradient id="greenGrad" cx="40%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="#5c9c33"/>
+        <stop offset="100%" stop-color="#3d6b1f"/>
+      </radialGradient>
+    </defs>
+    <rect width="200" height="280" fill="url(#roughPat)"/>
+    ${fairwayShape}
+    ${bunkers}
+    <circle cx="100" cy="50" r="30" fill="url(#greenGrad)" stroke="#2d5016" stroke-width="1"/>
+    <line x1="100" y1="50" x2="100" y2="22" stroke="#3a2818" stroke-width="1.5"/>
+    <polygon points="100,22 114,26 100,30" fill="#c14a2d" stroke="#7a2010" stroke-width="0.4"/>
+    <circle cx="100" cy="50" r="1.5" fill="#1a2810"/>
+    <g class="zone-tee">
+      <rect x="80" y="248" width="40" height="14" fill="#3a2818" rx="2" stroke="#1d140a" stroke-width="0.5"/>
+      <text x="100" y="258" text-anchor="middle" font-size="7" font-weight="700" fill="#f5f0e1" letter-spacing="1">TEE</text>
+    </g>
+    <text x="100" y="52" text-anchor="middle" font-size="6" font-weight="700" fill="#1d3a0d" letter-spacing="0.6" opacity="0.6">GREEN</text>
+    ${trail}
+    ${pins}
+  `;
+  // (re)attach click handler — innerHTML wipes it from the parent, listener on svg root persists
+}
+
+function onMapTap(e){
+  if (pendingShot) return;  // wait for club pick first
+  const svg = $('#holeMap');
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const m = svg.getScreenCTM(); if (!m) return;
+  const p = pt.matrixTransform(m.inverse());
+  const x = Math.max(4, Math.min(196, p.x));
+  const y = Math.max(4, Math.min(276, p.y));
+  const h = currentHole();
+  const shots = h.shots || [];
+  // Lie for THIS shot = where it was played from = previous shot's landing, or 'tee' for shot 1
+  let lie;
+  if (shots.length === 0) lie = 'tee';
+  else {
+    const prev = shots[shots.length-1];
+    lie = inferLieFromPos(prev.x, prev.y, h.par);
+    if (prev.holed) { toast('Last shot was holed. Undo or reset to add more.'); return; }
+  }
+  pendingShot = {x, y, lie, holed:false};
+  renderEntry();
+}
+
+/* ---- Club picker ---- */
+function renderClubPicker(h){
+  const wrap = $('#clubPicker');
+  if (!pendingShot){ wrap.classList.add('hidden'); wrap.innerHTML=''; return; }
+  wrap.classList.remove('hidden');
+  const shotNum = (h.shots||[]).length + 1;
+  const rec = recommendClub(pendingShot.lie, h.par, h.yardage, shotNum);
+  const lieChips = LIES.map(l => `<div class="lie-chip ${l.k} ${pendingShot.lie===l.k?'active':''}" onclick="setPendingLie('${l.k}')">${l.label}</div>`).join('');
+  const clubChips = CLUBS.map(c => `<div class="club-chip ${rec===c.k?'recommended':''}" onclick="pickClub('${c.k}')" title="${c.full}">${c.label}</div>`).join('');
+  wrap.innerHTML = `
+    <div class="cp-header">
+      <div>Shot <b>${shotNum}</b> — from <span style="text-transform:lowercase">${(LIES.find(l=>l.k===pendingShot.lie)||{}).label||pendingShot.lie}</span></div>
+      <div class="row" style="gap:6px">
+        <label class="holed-check ${pendingShot.holed?'checked':''}" onclick="event.stopPropagation()">
+          <input type="checkbox" ${pendingShot.holed?'checked':''} onchange="setPendingHoled(this.checked)"> Holed it
+        </label>
+        <button class="btn btn-ghost" style="padding:5px 10px;font-size:0.78rem" onclick="cancelPending()">Cancel</button>
+      </div>
+    </div>
+    <div class="section-label">Lie (auto-detected, change if wrong)</div>
+    <div class="lie-chips">${lieChips}</div>
+    <div class="section-label">Club</div>
+    <div class="club-grid">${clubChips}</div>
+  `;
+}
+
+function recommendClub(lie, par, yardage, shotNum){
+  if (lie === 'green') return 'P';
+  if (lie === 'sand') return 'SW';
+  if (lie === 'tee'){
+    if (par >= 4) return 'D';
+    // par 3 — pick by yardage
+    if (!yardage) return '7i';
+    if (yardage > 220) return 'H';
+    if (yardage > 200) return '4i';
+    if (yardage > 180) return '5i';
+    if (yardage > 165) return '6i';
+    if (yardage > 150) return '7i';
+    if (yardage > 135) return '8i';
+    if (yardage > 120) return '9i';
+    if (yardage > 100) return 'PW';
+    return 'GW';
+  }
+  return null;
+}
+
+function setPendingLie(lie){ if (pendingShot){ pendingShot.lie = lie; renderEntry(); } }
+function setPendingHoled(v){ if (pendingShot){ pendingShot.holed = v; renderEntry(); } }
+function cancelPending(){ pendingShot = null; renderEntry(); }
+
+function pickClub(clubKey){
+  if (!pendingShot) return;
+  const h = currentHole();
+  if (!h.shots) h.shots = [];
+  h.shots.push({x:pendingShot.x, y:pendingShot.y, lie:pendingShot.lie, club:clubKey, holed:pendingShot.holed});
+  pendingShot = null;
+  save();
+  renderEntry();
+}
+
+function undoShot(){
+  const h = currentHole();
+  if (pendingShot){ pendingShot = null; renderEntry(); return; }
+  if (!h.shots || !h.shots.length) return;
+  h.shots.pop(); save(); renderEntry();
+}
+
+function clearShots(){
+  const h = currentHole();
+  if (!h.shots?.length && !pendingShot) return;
+  if (!confirm('Reset all shots on this hole?')) return;
+  h.shots = []; pendingShot = null;
+  h.penalty = 0;
+  save(); renderEntry();
+}
+
+function adjustPenalty(delta){
+  const h = currentHole();
+  h.penalty = Math.max(0, Math.min(9, (h.penalty || 0) + delta));
+  save(); renderEntry();
+}
+
+/* ---- Shot list ---- */
+function renderShotList(h){
+  const wrap = $('#shotList');
+  const shots = h.shots || [];
+  if (!shots.length){
+    wrap.innerHTML = `<div class="muted" style="font-size:0.78rem;font-style:italic;padding:8px 4px">Tap the map above to drop your first shot.</div>`;
+    return;
+  }
+  wrap.innerHTML = shots.map((s, i)=>{
+    const club = CLUB_BY_K[s.club];
+    const isLast = i === shots.length - 1;
+    const nextLie = i < shots.length-1
+      ? (LIES.find(l=>l.k===shots[i+1].lie)||{}).label
+      : (s.holed ? 'hole' : 'pin position');
+    return `<div class="shot-row ${s.holed?'holed':''}">
+      <div class="shot-n lie-${s.lie}">${i+1}</div>
+      <div class="shot-club">${club?club.label:s.club}</div>
+      <div class="shot-meta">from <b>${(LIES.find(l=>l.k===s.lie)||{}).label||s.lie}</b> → ${nextLie}</div>
+      <div class="shot-actions">
+        ${isLast ? `<button class="${s.holed?'active':''}" onclick="toggleHoled(${i})" title="Holed">⛳</button>` : ''}
+        <button onclick="removeShot(${i})" title="Delete">×</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleHoled(idx){
+  const h = currentHole();
+  if (!h.shots[idx]) return;
+  h.shots[idx].holed = !h.shots[idx].holed;
+  save(); renderEntry();
+}
+function removeShot(idx){
+  const h = currentHole();
+  h.shots.splice(idx, 1);
+  save(); renderEntry();
+}
+
+/* ---- Score & derived stats ---- */
+function renderHoleScore(h){
+  const shots = h.shots || [];
+  const score = shots.length ? shots.length + (h.penalty || 0) : null;
+  $('#holeScore').textContent = score ?? '—';
+  const tag = $('#holeScoreTag');
+  if (score == null){ tag.textContent = 'no shots yet'; tag.className = 'hole-score-tag'; return; }
+  const cls = scoreClass(score, h.par);
+  tag.className = 'hole-score-tag ' + cls;
+  tag.textContent = scoreLabel(score, h.par) || ('+' + (score - h.par));
+}
+
+function renderDerivedStats(h){
+  const wrap = $('#derivedStats');
+  if (!(h.shots||[]).length){ wrap.innerHTML = ''; return; }
+  const parts = [];
+  if (h.par !== 3 && h.shots.length >= 2){
+    if (h.fairway === 'M') parts.push(`<div class="derived-stat fwy">Fairway ✓</div>`);
+    else if (h.fairway) parts.push(`<div class="derived-stat miss">Missed ${h.fairway === 'L' ? 'left' : 'right'}</div>`);
+  }
+  if (h.girHit === true) parts.push(`<div class="derived-stat gir">GIR ✓</div>`);
+  else if (h.girHit === false) parts.push(`<div class="derived-stat miss">No GIR</div>`);
+  if (h.putts != null) parts.push(`<div class="derived-stat">${h.putts} putt${h.putts===1?'':'s'}</div>`);
+  if (h.sand) parts.push(`<div class="derived-stat">Sand</div>`);
+  if (h.penalty) parts.push(`<div class="derived-stat miss">${h.penalty} penalty</div>`);
+  wrap.innerHTML = parts.join('');
+}
+
+function navHole(delta){
+  const r = state.active; if(!r) return;
+  const next = r.currentHole + delta;
+  if(next < 0 || next >= r.holes.length) return;
+  r.currentHole = next;
+  pendingShot = null;
+  save(); renderEntry();
+}
+
+function jumpHole(idx){
+  state.active.currentHole = idx;
+  pendingShot = null;
+  save(); renderEntry();
+}
+
+function renderStrip(){
+  const r = state.active;
+  const strip = $('#strip');
+  // split into 9-hole rows if >9 holes
+  const cells = r.holes.map((h,i)=>{
+    const cls = scoreClass(h.score, h.par);
+    return `<div class="strip-cell ${i===r.currentHole?'current':''}" onclick="jumpHole(${i})">
+      <div class="strip-hole">${h.hole}</div>
+      <div class="strip-score ${cls}">${h.score ?? '–'}</div>
+    </div>`;
+  }).join('');
+  strip.innerHTML = cells;
+}
+
+function abandonRound(){
+  if(!confirm('Abandon this round? Your in-progress card will be deleted.')) return;
+  state.active = null; pendingShot = null; save();
+  renderRoundTab();
+  toast('Round abandoned.');
+}
+
+function finishRound(){
+  const r = state.active; if(!r) return;
+  if(!r.holes.every(h=>h.score!=null)){ toast('Fill in every hole first.'); return; }
+  const totals = roundTotals(r);
+  const finished = {...r, totals};
+  delete finished.currentHole;
+  state.rounds.unshift(finished);
+  state.active = null;
+  pendingShot = null;
+  save();
+  showRoundDetail(finished, true);
+  renderRoundTab();
+}
+
+/* =========================================================
+   STATS ENGINE
+   ========================================================= */
+function roundTotals(r){
+  r.holes.forEach(syncHoleFromShots);
+  let score=0, par=0, fairways=0, fwChances=0, gir=0, putts=0, sand=0, penalty=0, threePutts=0, scrambleAttempts=0, scrambleSaves=0;
+  let girPutts=0, girPuttCount=0;
+  r.holes.forEach(h=>{
+    score += h.score || 0;
+    par += h.par;
+    if(h.par !== 3 && h.fairway != null){
+      fwChances++;
+      if(h.fairway === 'M') fairways++;
+    }
+    if(h.girHit === true) gir++;
+    if(typeof h.putts === 'number'){
+      putts += h.putts;
+      if(h.putts >= 3) threePutts++;
+      if(h.girHit === true){ girPutts += h.putts; girPuttCount++; }
+    }
+    if(h.girHit === false && h.score != null){
+      scrambleAttempts++;
+      if(h.score <= h.par) scrambleSaves++;
+    }
+    if(h.sand) sand++;
+    if(h.penalty) penalty += h.penalty;
+  });
+  return {
+    score, par, toPar: score-par,
+    fairways, fwChances,
+    fairwayPct: fwChances ? fairways/fwChances : null,
+    gir, girPct: gir / r.holes.length,
+    putts, puttsPerHole: putts / r.holes.length,
+    threePutts,
+    sand, penalty,
+    scrambleAttempts, scrambleSaves,
+    scramblingPct: scrambleAttempts ? scrambleSaves/scrambleAttempts : null,
+    girPuttAvg: girPuttCount ? girPutts/girPuttCount : null
+  };
+}
+
+// Strokes gained-lite — returns {tee, approach, short, putting, total} in shots gained (positive = gained)
+function strokesGained(r){
+  const t = r.totals || roundTotals(r);
+  const holesN = r.holes.length;
+  // OFF THE TEE — fairways vs baseline (only par 4/5)
+  const par4or5 = r.holes.filter(h=>h.par!==3).length;
+  const tee = par4or5 ? (t.fairways - par4or5 * BASELINES.fairwayPct) * 0.5 : 0;
+  // APPROACH — GIR vs par-weighted baseline
+  let girBaseline = 0;
+  r.holes.forEach(h => girBaseline += BASELINES.girByPar[h.par] ?? 0.30);
+  const approach = (t.gir - girBaseline) * 0.55;
+  // SHORT GAME — scrambling % vs baseline, scaled by attempts
+  const short = t.scrambleAttempts
+    ? (t.scrambleSaves - t.scrambleAttempts * BASELINES.scrambling) * 0.7
+    : 0;
+  // PUTTING — putts/hole vs baseline + 3-putt penalty
+  const putting = (BASELINES.puttsPerHole * holesN - t.putts) * 0.85
+    + (BASELINES.threePuttRate * holesN - t.threePutts) * 0.4;
+  // total
+  const total = tee + approach + short + putting;
+  return {tee, approach, short, putting, total};
+}
+
+function aggregateStats(rounds){
+  if(!rounds.length) return null;
+  let totals = {score:0,par:0,fairways:0,fwChances:0,gir:0,girChances:0,putts:0,puttCount:0,
+    threePutts:0,scrambleAttempts:0,scrambleSaves:0,sand:0,penalty:0,girPuttSum:0,girPuttCount:0};
+  let sg = {tee:0,approach:0,short:0,putting:0,total:0};
+  rounds.forEach(r=>{
+    const t = r.totals || roundTotals(r);
+    totals.score += t.score; totals.par += t.par;
+    totals.fairways += t.fairways; totals.fwChances += t.fwChances;
+    totals.gir += t.gir; totals.girChances += r.holes.length;
+    totals.putts += t.putts; totals.puttCount += r.holes.length;
+    totals.threePutts += t.threePutts;
+    totals.scrambleAttempts += t.scrambleAttempts; totals.scrambleSaves += t.scrambleSaves;
+    totals.sand += t.sand; totals.penalty += t.penalty;
+    if(t.girPuttAvg!=null){ totals.girPuttSum += t.girPuttAvg; totals.girPuttCount++; }
+    const s = strokesGained(r);
+    sg.tee += s.tee; sg.approach += s.approach; sg.short += s.short; sg.putting += s.putting; sg.total += s.total;
+  });
+  const n = rounds.length;
+  return {
+    rounds: n,
+    avgScore: totals.score / n,
+    avgToPar: (totals.score - totals.par) / n,
+    fairwayPct: totals.fwChances ? totals.fairways/totals.fwChances : null,
+    girPct: totals.gir / totals.girChances,
+    avgPutts: totals.putts / totals.puttCount,        // per hole
+    avgPuttsPerRound: totals.putts / n,
+    threePuttRate: totals.threePutts / totals.puttCount,
+    scramblingPct: totals.scrambleAttempts ? totals.scrambleSaves/totals.scrambleAttempts : null,
+    avgSand: totals.sand / n,
+    avgPenalty: totals.penalty / n,
+    avgGirPutts: totals.girPuttCount ? totals.girPuttSum/totals.girPuttCount : null,
+    sgPerRound: {
+      tee: sg.tee/n, approach: sg.approach/n, short: sg.short/n, putting: sg.putting/n, total: sg.total/n
+    }
+  };
+}
+
+function missTendency(rounds){
+  let fw = {L:0, M:0, R:0};
+  let zones = {N:0,NE:0,E:0,SE:0,S:0,SW:0,W:0,NW:0};
+  let girMisses = 0;
+  rounds.forEach(r=>{
+    r.holes.forEach(h=>{
+      if(h.par !== 3 && h.fairway != null){ fw[h.fairway]++; }
+      if(h.girHit === false && h.greenMissZone){ zones[h.greenMissZone]++; girMisses++; }
+    });
+  });
+  return {fairway: fw, green: zones, girMisses};
+}
+
+/* =========================================================
+   DASHBOARD
+   ========================================================= */
+function caddieLine(agg){
+  if(!agg) return "Welcome, boss. Let's put a few rounds in the book and I'll give you the read.";
+  const sg = agg.sgPerRound;
+  // find worst category
+  const cats = [
+    {k:'tee', n:'off the tee'},
+    {k:'approach', n:'on approach'},
+    {k:'short', n:'around the greens'},
+    {k:'putting', n:'on the greens'}
+  ];
+  const worst = cats.reduce((a,b)=> sg[a.k] < sg[b.k] ? a : b);
+  const best = cats.reduce((a,b)=> sg[a.k] > sg[b.k] ? a : b);
+  const lines = [];
+  if(agg.avgToPar < 8) lines.push(`Steady hands — averaging ${agg.avgToPar >= 0 ? '+':''}${agg.avgToPar.toFixed(1)} over ${agg.rounds} ${agg.rounds===1?'round':'rounds'}.`);
+  else if(agg.avgToPar < 15) lines.push(`We're scoring +${agg.avgToPar.toFixed(1)} on average — getting there.`);
+  else lines.push(`Plenty to work on at +${agg.avgToPar.toFixed(1)}, but every round teaches us something.`);
+  if(sg[worst.k] < -0.5) lines.push(`We're bleeding shots ${worst.n} — that's where the next round of practice goes.`);
+  if(sg[best.k] > 0.5) lines.push(`Your ${best.n === 'on the greens' ? 'putting' : best.n === 'on approach' ? 'iron play' : best.n === 'off the tee' ? 'driving' : 'short game'} is paying us back.`);
+  return lines.join(' ');
+}
+
+function renderDashboard(){
+  const agg = aggregateStats(state.rounds);
+  $('#caddieLine').textContent = caddieLine(agg);
+  $('#heroRounds').textContent = state.rounds.length;
+  if(agg){
+    $('#heroAvg').textContent = (agg.avgToPar >= 0 ? '+':'') + agg.avgToPar.toFixed(1);
+    const bestR = state.rounds.reduce((a,b)=> {
+      const at = a.totals?.toPar ?? roundTotals(a).toPar;
+      const bt = b.totals?.toPar ?? roundTotals(b).toPar;
+      return at <= bt ? a : b;
+    });
+    const bt = bestR.totals?.toPar ?? roundTotals(bestR).toPar;
+    $('#heroBest').textContent = (bt >= 0 ? '+':'') + bt;
+  } else {
+    $('#heroAvg').textContent = '—';
+    $('#heroBest').textContent = '—';
+  }
+
+  // SG breakdown
+  const sgWrap = $('#sgBreakdown');
+  if(!agg){
+    sgWrap.innerHTML = `<div class="empty"><div class="empty-icon">⛳</div><div class="empty-msg">No rounds in the book yet.</div><div class="empty-sub">Play a round to see the breakdown.</div></div>`;
+  } else {
+    const cats = [
+      {k:'tee', n:'Off the tee'},
+      {k:'approach', n:'Approach'},
+      {k:'short', n:'Short game'},
+      {k:'putting', n:'Putting'},
+    ];
+    const max = Math.max(2, ...cats.map(c=>Math.abs(agg.sgPerRound[c.k])));
+    sgWrap.innerHTML = cats.map(c=>{
+      const v = agg.sgPerRound[c.k];
+      const pct = Math.min(50, (Math.abs(v) / max) * 50);
+      const cls = v > 0.1 ? 'gained' : v < -0.1 ? 'lost' : 'even';
+      return `
+        <div class="sg-row">
+          <div class="sg-label">${c.n}</div>
+          <div class="sg-bar-track">
+            <div class="sg-bar-center"></div>
+            ${v > 0 ? `<div class="sg-bar-fill gained" style="width:${pct}%"></div>` :
+                     `<div class="sg-bar-fill lost" style="width:${pct}%"></div>`}
+          </div>
+          <div class="sg-val ${cls}">${v >= 0 ? '+' : ''}${v.toFixed(1)}</div>
+        </div>`;
+    }).join('') + `
+      <div class="sg-row" style="border-top:1px solid var(--paper-3);margin-top:6px;padding-top:12px">
+        <div class="sg-label" style="font-weight:800;color:var(--ink)">TOTAL</div>
+        <div class="sg-bar-track" style="visibility:hidden"></div>
+        <div class="sg-val ${agg.sgPerRound.total >= 0 ? 'gained' : 'lost'}">${agg.sgPerRound.total >= 0 ? '+' : ''}${agg.sgPerRound.total.toFixed(1)}</div>
+      </div>`;
+  }
+
+  // Headline stats
+  const hs = $('#headlineStats');
+  if(!agg){
+    hs.innerHTML = '<div class="muted">Play a round to populate.</div>';
+  } else {
+    hs.innerHTML = `
+      ${stat('Fairways', agg.fairwayPct!=null ? Math.round(agg.fairwayPct*100)+'%' : '—', `Baseline ${Math.round(BASELINES.fairwayPct*100)}%`, agg.fairwayPct, BASELINES.fairwayPct)}
+      ${stat('Greens (GIR)', Math.round(agg.girPct*100)+'%', `Baseline ~32%`, agg.girPct, 0.32)}
+      ${stat('Putts / round', agg.avgPuttsPerRound.toFixed(1), `${agg.avgPutts.toFixed(2)} per hole`, -agg.avgPutts, -1.95)}
+      ${stat('Scrambling', agg.scramblingPct!=null ? Math.round(agg.scramblingPct*100)+'%' : '—', `Baseline ${Math.round(BASELINES.scrambling*100)}%`, agg.scramblingPct, BASELINES.scrambling)}
+      ${stat('3-putts / round', (agg.threePuttRate * (state.rounds[0]?.holes.length||18)).toFixed(1), '', null, null)}
+      ${stat('Penalties / round', agg.avgPenalty.toFixed(1), '', null, null)}
+    `;
+  }
+
+  // Score progression chart
+  drawProgChart();
+
+  // Miss tendency
+  const mg = $('#missGrid');
+  if(!agg){
+    mg.innerHTML = '<div class="muted">No data yet.</div>';
+  } else {
+    const mt = missTendency(state.rounds);
+    mg.innerHTML = `
+      <div>
+        <div style="font-size:0.78rem;font-weight:700;color:var(--ink-soft);margin-bottom:8px">Tee shots</div>
+        ${fairwayBar('Left',  mt.fairway.L, mt.fairway.L+mt.fairway.M+mt.fairway.R)}
+        ${fairwayBar('Middle',mt.fairway.M, mt.fairway.L+mt.fairway.M+mt.fairway.R)}
+        ${fairwayBar('Right', mt.fairway.R, mt.fairway.L+mt.fairway.M+mt.fairway.R)}
+      </div>
+      <div>
+        <div style="font-size:0.78rem;font-weight:700;color:var(--ink-soft);margin-bottom:8px">Green misses (${mt.girMisses})</div>
+        ${greenMissCompass(mt.green)}
+      </div>
+    `;
+  }
+
+  // Recent list
+  const rl = $('#recentList');
+  const recent = state.rounds.slice(0,5);
+  if(!recent.length){
+    rl.innerHTML = `<div class="empty"><div class="empty-msg">No rounds played yet.</div></div>`;
+  } else {
+    rl.innerHTML = recent.map(r=>roundItemHTML(r)).join('');
+  }
+}
+
+function stat(label, val, sub, raw, baseline){
+  let trend = '';
+  if(raw != null && baseline != null){
+    const diff = raw - baseline;
+    if(Math.abs(diff) > 0.001){
+      trend = `<div class="stat-trend ${diff>0?'up':'down'}">${diff>0?'▲':'▼'} ${Math.abs(diff*100).toFixed(0)}% vs baseline</div>`;
+    }
+  } else if(sub){
+    trend = `<div class="stat-trend">${sub}</div>`;
+  }
+  return `<div class="stat-box"><div class="stat-val">${val}</div><div class="stat-lbl">${label}</div>${trend}</div>`;
+}
+
+function fairwayBar(label, n, total){
+  const pct = total ? (n/total*100) : 0;
+  return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+    <div style="width:48px;font-size:0.74rem;font-weight:600;color:var(--ink-soft)">${label}</div>
+    <div style="flex:1;height:18px;background:var(--paper-3);border-radius:9px;overflow:hidden;position:relative">
+      <div style="position:absolute;inset:0;width:${pct}%;background:linear-gradient(90deg, var(--fairway-2), var(--fairway-3));border-radius:9px"></div>
+    </div>
+    <div style="width:42px;text-align:right;font-size:0.78rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums">${pct.toFixed(0)}%</div>
+  </div>`;
+}
+
+function greenMissCompass(zones){
+  const max = Math.max(1, ...Object.values(zones));
+  const positions = {
+    N:{x:60,y:8}, NE:{x:96,y:24}, E:{x:112,y:60}, SE:{x:96,y:96},
+    S:{x:60,y:112}, SW:{x:24,y:96}, W:{x:8,y:60}, NW:{x:24,y:24}
+  };
+  const labels = {N:'Long',NE:'L-R',E:'Right',SE:'S-R',S:'Short',SW:'S-L',W:'Left',NW:'L-L'};
+  let dots = '';
+  Object.entries(positions).forEach(([k, p])=>{
+    const v = zones[k];
+    const intensity = v / max;
+    const r = 5 + intensity * 14;
+    const opacity = 0.2 + intensity * 0.7;
+    dots += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="rgba(164,52,26,${opacity})" stroke="${v>0?'#a4341a':'#d9cba6'}" stroke-width="1"></circle>`;
+    dots += `<text x="${p.x}" y="${p.y+3}" text-anchor="middle" font-size="8" font-weight="700" fill="${v > max*0.4 ? '#f5f0e1' : '#3a4732'}">${v}</text>`;
+    dots += `<text x="${p.x}" y="${p.y + (p.y < 60 ? -r-3 : r+11)}" text-anchor="middle" font-size="7.5" font-weight="600" fill="#6b7560">${labels[k]}</text>`;
+  });
+  return `<svg viewBox="0 0 120 120" style="width:100%;max-width:200px;display:block;margin:0 auto">
+    <circle cx="60" cy="60" r="22" fill="rgba(45,80,22,.2)" stroke="#4f8a2a" stroke-width="1.5"/>
+    <text x="60" y="58" text-anchor="middle" font-size="7" font-weight="700" fill="#2d5016">GREEN</text>
+    <line x1="60" y1="38" x2="60" y2="28" stroke="#a4341a" stroke-width="1"/>
+    <polygon points="60,28 67,30 60,32" fill="#c14a2d"/>
+    ${dots}
+  </svg>`;
+}
+
+let progChart = null;
+function drawProgChart(){
+  const canvas = $('#progChart');
+  if(progChart) progChart.destroy();
+  const last = state.rounds.slice(0, 20).reverse();
+  if(!last.length){
+    canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+    return;
+  }
+  const labels = last.map(r => fmtDate(r.date).split(' ').slice(0,2).join(' '));
+  const data = last.map(r => (r.totals?.toPar ?? roundTotals(r).toPar));
+  progChart = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Vs par',
+        data,
+        borderColor: '#2d5016',
+        backgroundColor: 'rgba(45,80,22,.15)',
+        tension: 0.32,
+        fill: true,
+        pointBackgroundColor: '#b8860b',
+        pointBorderColor: '#2d5016',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2.5
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{callbacks:{label:(ctx)=> (ctx.parsed.y>=0?'+':'') + ctx.parsed.y + ' vs par'}}},
+      scales:{
+        x:{grid:{color:'rgba(120,90,40,.08)'},ticks:{color:'#6b7560',font:{size:10}}},
+        y:{grid:{color:'rgba(120,90,40,.08)'},ticks:{color:'#6b7560',font:{size:10},callback:v=>(v>=0?'+':'')+v}}
+      }
+    }
+  });
+}
+
+/* =========================================================
+   ROUNDS LIST
+   ========================================================= */
+function roundItemHTML(r){
+  const c = state.courses.find(x=>x.id===r.courseId);
+  const t = r.totals || roundTotals(r);
+  const cls = t.toPar > 0 ? 'over' : t.toPar < 0 ? 'under' : 'even';
+  const meta = r.holesPlayed === 9 ? (r.nineType==='back'?'Back 9':'Front 9') : '18 holes';
+  return `<div class="round-item" onclick="showRoundDetail(state.rounds.find(r=>r.id==='${r.id}'))">
+    <div class="round-l">
+      <div class="round-course">${c?.name || 'Unknown course'}</div>
+      <div class="round-date">${fmtDate(r.date)} · ${meta}</div>
+    </div>
+    <div class="round-score">
+      <div class="round-num">${t.score}</div>
+      <div class="round-vs-par ${cls}">${t.toPar>=0?'+':''}${t.toPar}</div>
+    </div>
+  </div>`;
+}
+
+function renderRoundsList(){
+  const wrap = $('#roundsList');
+  if(!state.rounds.length){
+    wrap.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><div class="empty-msg">The scorebook is empty.</div><div class="empty-sub">Finish a round and it lands here.</div></div>`;
+    return;
+  }
+  wrap.innerHTML = state.rounds.map(r=>roundItemHTML(r)).join('');
+}
+
+function showRoundDetail(r, justFinished=false){
+  const c = state.courses.find(x=>x.id===r.courseId);
+  const t = r.totals || roundTotals(r);
+  const sg = strokesGained(r);
+  const lines = [];
+  if(justFinished) lines.push('Card signed. Nice work.');
+  lines.push(`That's ${t.score} (${t.toPar>=0?'+':''}${t.toPar}) on the ${r.holesPlayed===9 ? (r.nineType==='back'?'back':'front') + ' nine' : 'full eighteen'} at ${c?.name || 'the course'}.`);
+  if(sg.putting < -1.5) lines.push("Putter let us down today.");
+  else if(sg.putting > 1.5) lines.push("Putter was hot. Hold onto that.");
+  if(sg.approach < -1.5) lines.push("Irons need a session on the range.");
+  else if(sg.approach > 1.5) lines.push("Iron play was tidy.");
+
+  const splitTotals = (start, end) => {
+    let s=0,p=0; for(let i=start;i<end;i++){ s += r.holes[i].score; p += r.holes[i].par; }
+    return {s,p};
+  };
+  let scorecardRows = '';
+  const headerCells = ['Hole','Par','Score','Fwy','GIR','Putts'];
+  scorecardRows += `<tr>${headerCells.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+  const n = r.holes.length;
+  const groupSize = 9;
+  for(let g=0; g<Math.ceil(n/groupSize); g++){
+    const start = g*groupSize, end = Math.min(n, start+groupSize);
+    for(let i=start;i<end;i++){
+      const h = r.holes[i];
+      const cls = scoreClass(h.score, h.par);
+      const fw = h.par===3 ? '–' : (h.fairway ? (h.fairway==='M'?'✓':h.fairway) : '–');
+      const gir = h.girHit==null ? '–' : (h.girHit ? '✓' : (h.greenMissZone || '✗'));
+      scorecardRows += `<tr>
+        <td><b>${h.hole}</b></td>
+        <td>${h.par}</td>
+        <td class="${cls}" style="font-weight:700;color:${cls==='eagle'?'var(--brass)':cls==='birdie'?'var(--green-good)':cls==='bogey'?'var(--rough)':cls==='dbl'?'var(--red)':'inherit'}">${h.score}</td>
+        <td>${fw}</td>
+        <td>${gir}</td>
+        <td>${h.putts ?? '–'}</td>
+      </tr>`;
+    }
+    const st = splitTotals(start,end);
+    const label = (n===18 && g===0) ? 'OUT' : (n===18 && g===1) ? 'IN' : 'TOTAL';
+    scorecardRows += `<tr class="subtotal"><td>${label}</td><td>${st.p}</td><td colspan="4">${st.s} (${st.s-st.p>=0?'+':''}${st.s-st.p})</td></tr>`;
+  }
+  if(n===18){
+    scorecardRows += `<tr class="subtotal" style="background:rgba(45,80,22,.13)"><td>TOTAL</td><td>${t.par}</td><td colspan="4">${t.score} (${t.toPar>=0?'+':''}${t.toPar})</td></tr>`;
+  }
+
+  $('#roundModalInner').innerHTML = `
+    <div class="modal-title">${c?.name || 'Round'} · ${fmtDate(r.date)}</div>
+    <div class="row mb-12" style="gap:6px;flex-wrap:wrap">
+      <span class="tag">${r.holesPlayed===9 ? (r.nineType==='back'?'Back 9':'Front 9') : 'Full 18'}</span>
+      <span class="tag brass">${t.score} gross</span>
+      <span class="tag ${t.toPar<0?'green':t.toPar>0?'red':''}">${t.toPar>=0?'+':''}${t.toPar} vs par</span>
+    </div>
+    <div style="font-family:'Cormorant Garamond',serif;font-style:italic;color:var(--ink-soft);margin-bottom:14px">${lines.join(' ')}</div>
+    <table class="holes-table">${scorecardRows}</table>
+
+    <div class="mt-16">
+      <div style="font-size:0.78rem;font-weight:800;color:var(--ink-mute);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:8px">Strokes gained (vs baseline)</div>
+      ${['tee','approach','short','putting'].map(k=>{
+        const v = sg[k]; const cls = v>0.1?'gained':v<-0.1?'lost':'even';
+        const max = Math.max(2, ...['tee','approach','short','putting'].map(j=>Math.abs(sg[j])));
+        const pct = Math.min(50, (Math.abs(v)/max)*50);
+        const lbl = {tee:'Off the tee', approach:'Approach', short:'Short game', putting:'Putting'}[k];
+        return `<div class="sg-row">
+          <div class="sg-label" style="width:108px;font-size:0.8rem">${lbl}</div>
+          <div class="sg-bar-track"><div class="sg-bar-center"></div>${v>0?`<div class="sg-bar-fill gained" style="width:${pct}%"></div>`:`<div class="sg-bar-fill lost" style="width:${pct}%"></div>`}</div>
+          <div class="sg-val ${cls}">${v>=0?'+':''}${v.toFixed(1)}</div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-danger" onclick="deleteRound('${r.id}')">Delete round</button>
+      <button class="btn btn-primary" onclick="closeRoundModal()">Done</button>
+    </div>
+  `;
+  $('#roundModal').classList.add('show');
+}
+function closeRoundModal(){ $('#roundModal').classList.remove('show'); }
+$('#roundModal').addEventListener('click', e=>{ if(e.target.id==='roundModal') closeRoundModal(); });
+
+function deleteRound(id){
+  if(!confirm('Delete this round permanently?')) return;
+  state.rounds = state.rounds.filter(r=>r.id!==id);
+  save(); closeRoundModal();
+  renderDashboard(); renderRoundsList();
+  toast('Round deleted.');
+}
+
+/* =========================================================
+   STATS TAB
+   ========================================================= */
+function renderStats(){
+  const agg = aggregateStats(state.rounds);
+  const wrap = $('#careerStats');
+  if(!agg){
+    wrap.innerHTML = '<div class="muted">Play some rounds to see your career stats build up.</div>';
+    if(window._parChart) window._parChart.destroy();
+    if(window._puttsChart) window._puttsChart.destroy();
+    $('#courseStats').innerHTML = '';
+    return;
+  }
+  wrap.innerHTML = `
+    ${stat('Rounds played', agg.rounds, '', null, null)}
+    ${stat('Avg score', agg.avgScore.toFixed(1), `${agg.avgToPar>=0?'+':''}${agg.avgToPar.toFixed(1)} vs par`, null, null)}
+    ${stat('Fairways', agg.fairwayPct!=null ? Math.round(agg.fairwayPct*100)+'%' : '—', `${Math.round(BASELINES.fairwayPct*100)}% baseline`, agg.fairwayPct, BASELINES.fairwayPct)}
+    ${stat('GIR', Math.round(agg.girPct*100)+'%', '~32% baseline', agg.girPct, 0.32)}
+    ${stat('Putts/hole', agg.avgPutts.toFixed(2), `${BASELINES.puttsPerHole} baseline`, -agg.avgPutts, -BASELINES.puttsPerHole)}
+    ${stat('Putts on GIR', agg.avgGirPutts? agg.avgGirPutts.toFixed(2):'—', '~1.85 PGA avg', null, null)}
+    ${stat('Scrambling', agg.scramblingPct!=null ? Math.round(agg.scramblingPct*100)+'%' : '—', `${Math.round(BASELINES.scrambling*100)}% baseline`, agg.scramblingPct, BASELINES.scrambling)}
+    ${stat('Sand shots/round', agg.avgSand.toFixed(1), '', null, null)}
+    ${stat('Penalties/round', agg.avgPenalty.toFixed(1), '', null, null)}
+  `;
+  drawParChart();
+  drawPuttsChart();
+  drawCourseStats();
+}
+
+function byParBuckets(){
+  const buckets = {3:{n:0,score:0,par:0}, 4:{n:0,score:0,par:0}, 5:{n:0,score:0,par:0}};
+  state.rounds.forEach(r=>{
+    r.holes.forEach(h=>{
+      if(!buckets[h.par]) return;
+      buckets[h.par].n++;
+      buckets[h.par].score += h.score;
+      buckets[h.par].par += h.par;
+    });
+  });
+  return buckets;
+}
+function drawParChart(){
+  const b = byParBuckets();
+  const labels = ['Par 3','Par 4','Par 5'];
+  const data = [3,4,5].map(p => b[p].n ? (b[p].score-b[p].par)/b[p].n : 0);
+  if(window._parChart) window._parChart.destroy();
+  window._parChart = new Chart($('#parChart').getContext('2d'), {
+    type:'bar',
+    data:{labels, datasets:[{
+      data,
+      backgroundColor: data.map(v=> v < 0 ? 'rgba(45,122,62,.75)' : v < 0.5 ? 'rgba(184,134,11,.7)' : 'rgba(164,52,26,.7)'),
+      borderColor: data.map(v=> v < 0 ? '#2d7a3e' : v < 0.5 ? '#b8860b' : '#a4341a'),
+      borderWidth:1.5, borderRadius:8
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=> (c.parsed.y>=0?'+':'')+c.parsed.y.toFixed(2)+' avg vs par'}}},
+      scales:{
+        y:{grid:{color:'rgba(120,90,40,.08)'},ticks:{color:'#6b7560',callback:v=>(v>=0?'+':'')+v}},
+        x:{grid:{display:false},ticks:{color:'#3a4732',font:{weight:'700'}}}
+      }
+    }
+  });
+}
+
+function drawPuttsChart(){
+  const buckets = {0:0,1:0,2:0,3:0,'4+':0};
+  let totalHoles = 0;
+  state.rounds.forEach(r=>{
+    r.holes.forEach(h=>{
+      if(h.putts==null) return;
+      totalHoles++;
+      const p = h.putts;
+      if(p>=4) buckets['4+']++;
+      else buckets[p]++;
+    });
+  });
+  const labels = Object.keys(buckets);
+  const data = labels.map(l => totalHoles ? buckets[l]/totalHoles*100 : 0);
+  if(window._puttsChart) window._puttsChart.destroy();
+  window._puttsChart = new Chart($('#puttsChart').getContext('2d'), {
+    type:'bar',
+    data:{labels: labels.map(l=>l+' putts'), datasets:[{
+      data,
+      backgroundColor:['rgba(184,134,11,.7)','rgba(45,122,62,.75)','rgba(45,80,22,.65)','rgba(164,52,26,.7)','rgba(164,52,26,.85)'],
+      borderColor:['#b8860b','#2d7a3e','#2d5016','#a4341a','#a4341a'],
+      borderWidth:1.5, borderRadius:8
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=> c.parsed.y.toFixed(1)+'% of holes'}}},
+      scales:{
+        y:{grid:{color:'rgba(120,90,40,.08)'},ticks:{color:'#6b7560',callback:v=>v+'%'}},
+        x:{grid:{display:false},ticks:{color:'#3a4732',font:{weight:'600',size:11}}}
+      }
+    }
+  });
+}
+
+function drawCourseStats(){
+  const wrap = $('#courseStats');
+  const byCourse = {};
+  state.rounds.forEach(r=>{
+    if(!byCourse[r.courseId]) byCourse[r.courseId] = [];
+    byCourse[r.courseId].push(r);
+  });
+  if(!Object.keys(byCourse).length){
+    wrap.innerHTML = '<div class="muted">No rounds yet.</div>';
+    return;
+  }
+  wrap.innerHTML = Object.entries(byCourse).map(([cid, rs])=>{
+    const c = state.courses.find(x=>x.id===cid);
+    const a = aggregateStats(rs);
+    return `<div style="padding:12px 0;border-bottom:1px dashed var(--paper-3)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+        <div style="font-family:'Cormorant Garamond',serif;font-size:1.15rem;font-weight:700;color:var(--fairway)">${c?.name || cid}</div>
+        <div style="font-size:0.78rem;color:var(--ink-mute)">${rs.length} ${rs.length===1?'round':'rounds'}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:0.78rem">
+        <div><div class="muted">Avg</div><b style="color:var(--ink);font-size:1rem;font-family:'Cormorant Garamond',serif">${a.avgScore.toFixed(1)}</b></div>
+        <div><div class="muted">Vs par</div><b style="color:var(--ink);font-size:1rem;font-family:'Cormorant Garamond',serif">${a.avgToPar>=0?'+':''}${a.avgToPar.toFixed(1)}</b></div>
+        <div><div class="muted">GIR</div><b style="color:var(--ink);font-size:1rem;font-family:'Cormorant Garamond',serif">${Math.round(a.girPct*100)}%</b></div>
+        <div><div class="muted">Putts</div><b style="color:var(--ink);font-size:1rem;font-family:'Cormorant Garamond',serif">${a.avgPutts.toFixed(2)}</b></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* =========================================================
+   COURSES TAB
+   ========================================================= */
+function renderCourses(){
+  const wrap = $('#coursesView');
+  wrap.innerHTML = state.courses.map(c=>{
+    const par = c.holes.reduce((s,h)=>s+h.par,0);
+    const yds = c.holes.reduce((s,h)=>s+(h.yardage||0),0);
+    const rounds = state.rounds.filter(r=>r.courseId===c.id).length;
+    return `<div class="card">
+      <div class="row between mb-8" style="align-items:flex-start">
+        <div>
+          <div class="card-title" style="margin-bottom:2px">${c.flag||''} ${c.name}</div>
+          <div class="card-sub" style="margin-bottom:0">${c.location}</div>
+        </div>
+        <button class="btn btn-secondary" onclick="editCourse('${c.id}')">Edit holes</button>
+      </div>
+      <div class="row" style="gap:14px;font-size:0.85rem">
+        <div><span class="muted">Holes</span> <b>${c.totalHoles}</b></div>
+        <div><span class="muted">Par</span> <b>${par}</b></div>
+        ${yds?`<div><span class="muted">Yardage</span> <b>${yds.toLocaleString()}</b></div>`:''}
+        <div><span class="muted">Rounds played</span> <b>${rounds}</b></div>
+      </div>
+    </div>`;
+  }).join('') + `
+    <div class="card" style="text-align:center;border-style:dashed;background:rgba(245,240,225,.4)">
+      <div class="muted" style="margin-bottom:8px">Play somewhere else?</div>
+      <button class="btn btn-brass" onclick="addCourse()">+ Add a course</button>
+    </div>
+  `;
+}
+
+function addCourse(){
+  const name = prompt('Course name?'); if(!name) return;
+  const location = prompt('Location? (e.g. "Hampshire, England")') || '';
+  const isNine = confirm('Is this a 9-hole course? OK = 9 holes, Cancel = 18 holes');
+  const total = isNine ? 9 : 18;
+  const newCourse = {
+    id: 'c_' + uid(),
+    name, location, flag:'⛳', totalHoles: total,
+    holes: Array.from({length:total}, (_,i)=>({hole:i+1, par:4, yardage:350, si:i+1}))
+  };
+  state.courses.push(newCourse);
+  save(); renderCourses();
+  editCourse(newCourse.id);
+}
+
+function editCourse(id){
+  const c = state.courses.find(x=>x.id===id); if(!c) return;
+  const par = c.holes.reduce((s,h)=>s+h.par,0);
+  const yds = c.holes.reduce((s,h)=>s+(h.yardage||0),0);
+  let rows = `<tr><th>Hole</th><th>Par</th><th>Yards</th><th>SI</th></tr>`;
+  c.holes.forEach((h,i)=>{
+    rows += `<tr>
+      <td><b>${h.hole}</b></td>
+      <td><input type="number" min="3" max="6" value="${h.par}" onchange="updateHole('${c.id}',${i},'par',this.value)"></td>
+      <td><input type="number" min="0" max="999" value="${h.yardage||''}" onchange="updateHole('${c.id}',${i},'yardage',this.value)"></td>
+      <td><input type="number" min="1" max="18" value="${h.si||''}" onchange="updateHole('${c.id}',${i},'si',this.value)"></td>
+    </tr>`;
+  });
+  rows += `<tr class="subtotal"><td>TOTAL</td><td id="parTotal">${par}</td><td id="ydsTotal">${yds.toLocaleString()}</td><td></td></tr>`;
+  $('#courseModalInner').innerHTML = `
+    <div class="modal-title">${c.name}</div>
+    <div class="card-sub">Edit par, yardage and stroke index per hole. Saves as you type.</div>
+    <input type="text" id="courseNameEdit" value="${c.name}" class="chip" style="width:100%;margin-bottom:6px;font-family:inherit;font-size:0.95rem;padding:9px 12px" onchange="state.courses.find(x=>x.id==='${c.id}').name=this.value;save();renderCourses();">
+    <input type="text" id="courseLocEdit" value="${c.location}" class="chip" style="width:100%;margin-bottom:10px;font-family:inherit;font-size:0.85rem;padding:9px 12px" onchange="state.courses.find(x=>x.id==='${c.id}').location=this.value;save();renderCourses();">
+    <table class="holes-table">${rows}</table>
+    <div class="modal-actions">
+      ${state.rounds.some(r=>r.courseId===c.id) ? '' : `<button class="btn btn-danger" onclick="deleteCourse('${c.id}')">Delete course</button>`}
+      <button class="btn btn-primary" onclick="closeCourseModal()">Done</button>
+    </div>
+  `;
+  $('#courseModal').classList.add('show');
+}
+function updateHole(courseId, idx, field, val){
+  const c = state.courses.find(x=>x.id===courseId); if(!c) return;
+  const v = parseInt(val) || 0;
+  c.holes[idx][field] = field === 'yardage' && v === 0 ? null : v;
+  const par = c.holes.reduce((s,h)=>s+h.par,0);
+  const yds = c.holes.reduce((s,h)=>s+(h.yardage||0),0);
+  const pt = document.getElementById('parTotal'); if(pt) pt.textContent = par;
+  const yt = document.getElementById('ydsTotal'); if(yt) yt.textContent = yds.toLocaleString();
+  save(); renderCourses();
+}
+function deleteCourse(id){
+  if(!confirm('Delete this course? (Only possible if no rounds use it.)')) return;
+  state.courses = state.courses.filter(c=>c.id!==id);
+  save(); closeCourseModal(); renderCourses();
+  toast('Course removed.');
+}
+function closeCourseModal(){ $('#courseModal').classList.remove('show'); }
+$('#courseModal').addEventListener('click', e=>{ if(e.target.id==='courseModal') closeCourseModal(); });
+
+/* =========================================================
+   EXPORT / IMPORT
+   ========================================================= */
+$('#exportBtn').addEventListener('click', ()=>{
+  const data = JSON.stringify({rounds:state.rounds, courses:state.courses, exportedAt:new Date().toISOString()}, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `caddie-export-${todayISO()}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('Exported.');
+});
+$('#importBtn').addEventListener('click', ()=>{
+  const inp = document.createElement('input'); inp.type='file'; inp.accept='.json';
+  inp.onchange = e =>{
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try{
+        const d = JSON.parse(ev.target.result);
+        if(!d.rounds || !d.courses) throw new Error('Invalid format');
+        if(!confirm(`Import ${d.rounds.length} rounds and ${d.courses.length} courses? This replaces current data.`)) return;
+        state.rounds = d.rounds; state.courses = d.courses;
+        save(); renderDashboard(); renderRoundsList(); renderRoundTab(); renderCourses();
+        toast('Imported.');
+      } catch(err){ alert('Import failed: '+err.message); }
+    };
+    reader.readAsText(file);
+  };
+  inp.click();
+});
+
+/* =========================================================
+   PWA — install prompt + service worker
+   ========================================================= */
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  $('#installBtn').classList.remove('hidden');
+});
+$('#installBtn').addEventListener('click', async () => {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    const { outcome } = await deferredInstall.userChoice;
+    if (outcome === 'accepted') { toast('Installed. Open Caddie from your home screen.'); $('#installBtn').classList.add('hidden'); }
+    deferredInstall = null;
+  } else {
+    // iOS Safari has no install API — show manual instructions
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const msg = isIOS
+      ? 'To install on iPhone: tap the Share button in Safari, then "Add to Home Screen".'
+      : 'To install: open your browser menu and choose "Install app" or "Add to Home Screen".';
+    alert(msg);
+  }
+});
+window.addEventListener('appinstalled', () => {
+  $('#installBtn').classList.add('hidden');
+  deferredInstall = null;
+});
+// Show install button on iOS Safari (no beforeinstallprompt there) when not already standalone
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+const isIOSSafari = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+if (isIOSSafari && !isStandalone) $('#installBtn').classList.remove('hidden');
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed', err));
+  });
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+load();
+$('#roundDate').value = todayISO();
+$('#holeMap').addEventListener('click', onMapTap);
+renderRoundTab();
+// pre-render dashboard so tab switch is instant
+setTimeout(()=>renderDashboard(), 50);
+</script>
+</body>
+</html>
